@@ -54,7 +54,8 @@ export function createPopup(inst: Date3): PopupView {
         let target = active?.disabled ? null : active;
         if (!target) {
             target = body.querySelector<HTMLButtonElement>('.date3__grid button:not(:disabled)');
-            if (!target) return;
+            // A fully disabled grid: keep focus in the popup on its first control (prev), so Escape and Tab still work.
+            if (!target) return focusables()[0]?.focus();
             // Keep the roving tabindex and the keyboard state on the cell that really has focus.
             if (active) active.tabIndex = -1;
             target.tabIndex = 0;
@@ -62,6 +63,12 @@ export function createPopup(inst: Date3): PopupView {
         }
         target.focus();
     }
+
+    /** Tab order inside the popup: enabled controls not taken out by a roving tabindex, in DOM order. */
+    const focusables = () =>
+        [...root.querySelectorAll<HTMLElement>('button, input, select, textarea, [tabindex="0"]')].filter(
+            (n) => n.tabIndex >= 0 && !(n as HTMLButtonElement).disabled && (n as HTMLInputElement).type !== 'hidden',
+        );
 
     const on = (target: EventTarget, type: string, fn: (e: Event) => void, opts?: boolean) => inst.onOpen(target, type, fn, opts);
     const inside = (node: EventTarget | null) => node instanceof Node && (root.contains(node) || display.contains(node));
@@ -97,8 +104,16 @@ export function createPopup(inst: Date3): PopupView {
             // Tab cycles through the popup's own controls in DOM order (header, active cell, footer). Leaving
             // past either end returns to the display, since the portaled popup's DOM position is elsewhere:
             // forward Tab is not prevented, so it continues from the display to the next field.
-            const list = [...root.querySelectorAll<HTMLButtonElement>('button:not(:disabled):not([tabindex="-1"])')];
-            const next = list.indexOf(k.target as HTMLButtonElement) + (k.shiftKey ? -1 : 1);
+            const list = focusables();
+            const target = k.target as HTMLElement;
+            let at = list.indexOf(target);
+            // A target outside the list (a cell that lost its roving tabindex) counts as the grid's roving cell.
+            if (at < 0) at = list.indexOf(target.closest('.date3__grid')?.querySelector<HTMLElement>('[tabindex="0"]') as HTMLElement);
+            if (at < 0) {
+                k.preventDefault();
+                return list[0]?.focus();
+            }
+            const next = at + (k.shiftKey ? -1 : 1);
             if (next >= list.length) return inst.dismiss(true);
             k.preventDefault();
             if (next < 0) return inst.dismiss(true);

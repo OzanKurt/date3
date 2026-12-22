@@ -194,6 +194,37 @@ describe('popup', () => {
         // Focus was in the grid: it stays in the popup, on an enabled cell.
         expect((document.activeElement as HTMLElement).dataset.date).toBe('2026-03-20');
     });
+    it('keeps focus in the popup when options disable the whole grid', () => {
+        const d = make({ value: '15.03.2026' });
+        d.open();
+        d.setOptions({ min: '20.04.2026' });
+        expect((document.activeElement as HTMLElement).classList.contains('date3__prev')).toBe(true);
+        key(document.activeElement as HTMLElement, 'Escape');
+        expect(document.querySelector('.date3__popup')).toBeNull();
+        expect(document.activeElement).toBe(d.display);
+    });
+    it('tabs from a grid cell outside the tab order as from the roving cell', () => {
+        const d = make({ value: '15.03.2026' });
+        d.open();
+        const other = document.querySelector<HTMLElement>('[data-date="2026-03-20"]')!;
+        other.focus();
+        key(other, 'Tab');
+        expect((document.activeElement as HTMLElement).classList.contains('date3__today')).toBe(true);
+        other.focus();
+        key(other, 'Tab', { shiftKey: true });
+        expect((document.activeElement as HTMLElement).classList.contains('date3__next')).toBe(true);
+    });
+    it('tabs through the months view', () => {
+        make({ value: '15.03.2026' }).open();
+        click('.date3__title');
+        (document.querySelector('.date3__months [tabindex="0"]') as HTMLElement).focus();
+        expect((document.activeElement as HTMLElement).dataset.month).toBe('2');
+        key(document.activeElement as HTMLElement, 'Tab');
+        expect((document.activeElement as HTMLElement).classList.contains('date3__today')).toBe(true);
+        key(document.activeElement as HTMLElement, 'Tab', { shiftKey: true });
+        key(document.activeElement as HTMLElement, 'Tab', { shiftKey: true });
+        expect((document.activeElement as HTMLElement).classList.contains('date3__next')).toBe(true);
+    });
     it('moves keyboard state to the fallback cell when the active day is disabled', () => {
         const d = make({ value: '15.03.2026', disabledDaysOfWeek: [0], weekStart: 0 }); // the grid starts on Sunday 1 March
         d.open();
