@@ -3,6 +3,7 @@ import { startOfDay } from '../core/calendar';
 import { ISO, parseDate } from '../core/format';
 import type { PopupView } from '../types';
 import { placePopup, resolvePopupParent } from './position';
+import { rangeList } from './ranges';
 import { button, el, views, type PopupContext, type View, type ViewName } from './views';
 import './days';
 import './months';
@@ -25,6 +26,15 @@ export function createPopup(inst: Date3): PopupView {
     const today = button('date3__today', m.today);
     const clear = button('date3__clear', m.clear);
     footer.append(today, clear);
+    // Range picks wait for Apply when autoApply is off; Cancel and every other way of closing drop them.
+    const waits = inst.isRange && !inst.options.autoApply;
+    const cancel = button('date3__cancel', m.cancel);
+    const apply = button('date3__apply', m.apply);
+    if (waits) footer.append(cancel, apply);
+    const presets = inst.isRange && !!inst.options.ranges;
+    let ranges: HTMLElement | null = null;
+    root.classList.toggle('is-range', inst.isRange);
+    root.classList.toggle('has-ranges', presets);
     root.append(body, footer);
     resolvePopupParent(display, inst.options.appendTo).append(root);
     display.setAttribute('aria-expanded', 'true');
@@ -43,6 +53,14 @@ export function createPopup(inst: Date3): PopupView {
 
     function render(): void {
         body.replaceChildren(view.render());
+        if (presets) {
+            const list = rangeList(inst);
+            if (ranges) ranges.replaceWith(list);
+            else root.prepend(list);
+            ranges = list;
+        }
+        // Apply needs both ends of a range pick that has started.
+        apply.disabled = !!inst.anchor;
         root.setAttribute('aria-labelledby', `${root.id}-title`);
         body.querySelector('.date3__title')?.setAttribute('id', `${root.id}-title`);
         placePopup(display, root, GAP);
@@ -77,6 +95,10 @@ export function createPopup(inst: Date3): PopupView {
         const b = (e.target as Element).closest<HTMLButtonElement>('button');
         if (!b || b.disabled) return;
         if (b === clear) return inst.pick(null);
+        if (b === apply) return inst.apply();
+        if (b === cancel) return inst.dismiss(true);
+        if (b.dataset.range !== undefined) return inst.preset(b.dataset.range);
+        if (b.classList.contains('date3__custom')) return ctx.show('days');
         if (b === today) {
             const now = startOfDay(new Date());
             if (!inst.isDisabled(now)) return inst.pick(now);
@@ -86,8 +108,8 @@ export function createPopup(inst: Date3): PopupView {
         const action = b.dataset.action;
         const before = view;
         view.click?.(b);
-        // A pick may have closed the popup, and a view switch has already rendered.
-        if (view !== before || !root.isConnected) return;
+        // A pick has closed or re-rendered the popup and focused its cell, and a view switch has already rendered.
+        if (view !== before || !root.isConnected || b.dataset.date) return;
         render();
         // Keep focus on a header button that was just used to page.
         if (action) body.querySelector<HTMLElement>(`[data-action="${action}"]`)?.focus();
@@ -131,6 +153,12 @@ export function createPopup(inst: Date3): PopupView {
             k.target.click();
         }
     });
+    const hover = (e: Event) => {
+        const b = (e.target as Element).closest?.<HTMLButtonElement>('button[data-date]');
+        if (b && body.contains(b)) view.hover?.(b);
+    };
+    on(root, 'mouseover', hover);
+    on(root, 'focusin', hover);
     on(document, 'pointerdown', (e) => inside(e.target) || inst.dismiss(false), true);
     // Tab out of the display or the popup; a null target (a re-rendered button, a click on nothing) is not leaving.
     const leave = (e: Event) => {

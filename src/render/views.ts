@@ -18,6 +18,8 @@ export interface View {
     key?(e: KeyboardEvent): boolean;
     /** Handles a click on one of the view's buttons. */
     click?(button: HTMLButtonElement): void;
+    /** Reacts to a pointer or keyboard focus on one of the view's buttons without re-rendering. */
+    hover?(button: HTMLButtonElement): void;
 }
 
 export type ViewFactory = (ctx: PopupContext) => View;

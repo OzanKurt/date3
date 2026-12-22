@@ -52,6 +52,8 @@ export class Date3 {
     private min: Date | null = null;
     private max: Date | null = null;
     private disabledDates: Date[] | ((d: Date) => boolean) | undefined;
+    /** Range picked in the open popup and not committed yet: the first end while picking, both while waiting for Apply. */
+    private draft: [Date, Date | null] | null = null;
 
     constructor(input: HTMLInputElement, options: Partial<Date3Options> = {}) {
         Date3.get(input)?.destroy();
@@ -116,6 +118,8 @@ export class Date3 {
     close(): void {
         if (!this.isOpen) return;
         this.isOpen = false;
+        // Closing without Apply keeps the committed range.
+        this.draft = null;
         this.openCleanups.splice(0).forEach((fn) => fn());
         this.view?.destroy();
         this.view = null;
@@ -150,14 +154,43 @@ export class Date3 {
     /** @internal Commits a day picked in the popup through the same path as setDate; null clears. */
     pick(d: Date | null): void {
         if (d && this.isDisabled(d)) return;
-        const v = d && new Date(d);
-        // Picking a day keeps the time of day already chosen.
-        if (v && this.start && this.kind !== 'date') v.setHours(this.start.getHours(), this.start.getMinutes(), this.start.getSeconds(), 0);
+        if (d && this.isRange) return this.pickEnd(d);
+        const v = d && this.withTime(d, this.start);
         this.commit(v, v && this.isRange ? this.end : null, false);
         this.emit('select', this.detail());
         if (!v || (this.options.mode === 'date' && this.options.autoApply)) return this.dismiss(true);
         this.view?.render();
         this.view?.focusActive();
+    }
+
+    /** @internal Commits the range waiting for Apply, then closes. */
+    apply(): void {
+        const draft = this.draft;
+        if (draft?.[1]) this.commit(draft[0], draft[1], false);
+        this.dismiss(true);
+    }
+
+    /** @internal Commits a preset from options.ranges, then closes. */
+    preset(label: string): void {
+        const r = this.options.ranges?.[label];
+        if (!r) return;
+        this.commit(this.toDate(r[0]), this.toDate(r[1]), false);
+        this.dismiss(true);
+    }
+
+    /** @internal Presets from options.ranges with their ends parsed. */
+    presets(): [string, Date | null, Date | null][] {
+        return Object.entries(this.options.ranges ?? {}).map(([label, [a, b]]) => [label, this.toDate(a), this.toDate(b)]);
+    }
+
+    /** @internal What the popup marks as selected: the draft while picking a range, else the committed value. */
+    get selection(): [Date | null, Date | null] {
+        return this.draft ?? (this.isRange ? this.getRange() : [this.getDate(), null]);
+    }
+
+    /** @internal First end of a range pick that waits for the second. */
+    get anchor(): Date | null {
+        return this.draft && !this.draft[1] ? this.draft[0] : null;
     }
 
     /** @internal Closes the popup; refocus returns focus to the display without reopening it. */
@@ -217,7 +250,8 @@ export class Date3 {
         return mode === 'range' ? 'date' : mode === 'datetime-range' ? 'datetime' : mode;
     }
 
-    private get isRange(): boolean {
+    /** @internal */
+    get isRange(): boolean {
         return this.options.mode === 'range' || this.options.mode === 'datetime-range';
     }
 
@@ -323,6 +357,32 @@ export class Date3 {
             if (id) input.id = id;
         });
         return display;
+    }
+
+    /** First pick starts a draft; the second orders both ends and commits, or waits for Apply. */
+    private pickEnd(d: Date): void {
+        const anchor = this.anchor;
+        if (!anchor) {
+            this.draft = [new Date(d), null];
+            this.emit('select', { ...this.detail(), date: new Date(d), range: [new Date(d), null] });
+        } else {
+            const [a, b] = compareDay(d, anchor) < 0 ? [d, anchor] : [anchor, d];
+            const range: [Date, Date] = [this.withTime(a, this.start), this.withTime(b, this.end)];
+            if (this.options.autoApply) {
+                this.commit(range[0], range[1], false);
+                return this.dismiss(true);
+            }
+            this.draft = range;
+        }
+        this.view?.render();
+        this.view?.focusActive();
+    }
+
+    /** A copy of the day that keeps the time of day already chosen. */
+    private withTime(d: Date, from: Date | null): Date {
+        const v = new Date(d);
+        if (from && this.kind !== 'date') v.setHours(from.getHours(), from.getMinutes(), from.getSeconds(), 0);
+        return v;
     }
 
     /** Strings parse with submitFormat, then format, then ISO. Invalid input becomes null. */
