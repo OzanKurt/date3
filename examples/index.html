@@ -163,7 +163,7 @@
     });
 
     const log = (line) => { const out = document.getElementById('log'); out.textContent = line + '\n' + out.textContent; };
-    // Old event names, listened to the old way. `changeDate change` on one element would double-report, so each is its own line.
+    // Old event names, listened to the old way.
     $('.log-compat').on('changeDate clearDate show hide apply.daterangepicker cancel.daterangepicker show.daterangepicker hide.daterangepicker dp.change dp.show dp.hide change', function (e) {
         // Bootstrap's own show and hide events have a namespace of their own.
         if (/^bs\./.test(e.namespace)) return;

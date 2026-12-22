@@ -55,3 +55,6 @@ In HTML: `data-date3="range" data-date3-min="2026-01-01"`, or JSON in `data-date
 ```php
 $request->validate(['birthday' => ['required', 'date3:DD.MM.YYYY'], 'stay' => ['required', 'date3_range:DD.MM.YYYY']]);
 ```
+
+- `:value="$model->due_at"` takes a model date; it and server strings in ISO are printed in the stored format, so the rule passes an unedited form.
+- `@date3Scripts('bootstrap5', ['datepicker'])` prints blocking tags when a compat layer is listed: place it after jQuery and before inline old-plugin calls.
