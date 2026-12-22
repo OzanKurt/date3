@@ -5,3 +5,5 @@ export type { Messages } from './i18n';
 export { Date3, DEFAULTS } from './core/Date3';
 export type { Date3Detail, Date3Event, Date3Mode, Date3Options, PopupView } from './types';
 export { date3 } from './date3';
+export { fromDataset } from './dataset';
+export { autoInit } from './auto';

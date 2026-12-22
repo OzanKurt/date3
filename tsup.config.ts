@@ -14,7 +14,7 @@ const shared = { target: 'es2021', sourcemap: true, minify: true } as const;
 export default defineConfig([
     {
         ...shared,
-        entry: { index: 'src/index.ts', 'frameworks/jquery': 'src/frameworks/jquery.ts', 'compat/datepicker': 'src/compat/datepicker.ts', 'compat/daterangepicker': 'src/compat/daterangepicker.ts', 'compat/datetimepicker': 'src/compat/datetimepicker.ts', 'compat/clockpicker': 'src/compat/clockpicker.ts' },
+        entry: { index: 'src/index.ts', auto: 'src/auto.ts', element: 'src/element.ts', 'frameworks/jquery': 'src/frameworks/jquery.ts', 'compat/datepicker': 'src/compat/datepicker.ts', 'compat/daterangepicker': 'src/compat/daterangepicker.ts', 'compat/datetimepicker': 'src/compat/datetimepicker.ts', 'compat/clockpicker': 'src/compat/clockpicker.ts' },
         format: ['esm'],
         dts: true,
         splitting: true,

@@ -13,6 +13,14 @@
             "types": "./dist/index.d.ts",
             "default": "./dist/index.js"
         },
+        "./auto": {
+            "types": "./dist/auto.d.ts",
+            "default": "./dist/auto.js"
+        },
+        "./element": {
+            "types": "./dist/element.d.ts",
+            "default": "./dist/element.js"
+        },
         "./jquery": {
             "types": "./dist/frameworks/jquery.d.ts",
             "default": "./dist/frameworks/jquery.js"
@@ -57,6 +65,8 @@
         "./src/render/months.ts",
         "./src/render/time-digital.ts",
         "./src/render/time-dial.ts",
+        "./src/element.ts",
+        "./dist/element.js",
         "./src/frameworks/jquery.ts",
         "./dist/frameworks/jquery.js",
         "./dist/date3.global.js",
