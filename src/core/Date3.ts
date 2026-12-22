@@ -65,6 +65,17 @@ export class Date3 {
             input = previous.input;
             previous.destroy();
         }
+        // A copy (cloneNode, repeater, Turbo snapshot) carries date3's DOM but no instance: undo it before mounting.
+        const copied = input.dataset.date3Type;
+        if (copied !== undefined) {
+            input.type = copied;
+            input.removeAttribute('hidden');
+            input.removeAttribute('aria-hidden');
+            delete input.dataset.date3Type;
+            const stale = input.nextElementSibling;
+            // A registered display belongs to a live field the copy was inserted next to.
+            if (stale?.classList.contains('date3__display') && !instances.has(stale)) stale.remove();
+        }
         instances.set(input, this);
         this.input = input;
         this.options = { ...DEFAULTS, ...options };

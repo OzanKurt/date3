@@ -34,6 +34,12 @@ export class Date3Element extends Base {
     }
 
     connectedCallback(): void {
+        // A value set before the element was defined shadows the accessor; hand it to the setter.
+        if (Object.prototype.hasOwnProperty.call(this, 'value')) {
+            const early = (this as { value: string }).value;
+            delete (this as { value?: string }).value;
+            this.value = early;
+        }
         if (this.date3) return;
         let input = this.field;
         if (!input) {
@@ -74,8 +80,10 @@ export class Date3Element extends Base {
     }
 
     attributeChangedCallback(name: string, _old: string | null, v: string | null): void {
-        if (name === 'value') this.value = v ?? '';
-        else if (!this.date3) return;
+        if (name === 'value') {
+            // While an early property shadows the accessor it wins over the attribute.
+            if (!Object.prototype.hasOwnProperty.call(this, 'value')) this.value = v ?? '';
+        } else if (!this.date3) return;
         else if ((PASSTHROUGH as readonly string[]).includes(name)) {
             this.pass(this.date3.input, name);
             // date3 mirrors disabled and required to the display itself, but not the placeholder.

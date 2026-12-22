@@ -66,6 +66,19 @@ describe('autoInit()', () => {
         await tick();
         expect(Date3.get(own.input)).toBe(own);
     });
+    it('destroys only the instances it made', async () => {
+        const root = mount('<div><input data-date3 class="own"><input data-date3 class="made"></div>');
+        const [own, made] = Array.from(root.querySelectorAll('input'));
+        const explicit = date3(own!) as Date3;
+        stop = autoInit();
+        expect(Date3.get(made!)).toBeDefined();
+        own!.remove();
+        made!.remove();
+        await tick();
+        expect(Date3.get(own!)).toBe(explicit);
+        expect(Date3.get(made!)).toBeUndefined();
+        explicit.destroy();
+    });
     it('reports bad JSON and goes on', () => {
         const error = vi.spyOn(console, 'error').mockImplementation(() => {});
         const root = mount('<input data-date3="{nope"><input data-date3="time">');
