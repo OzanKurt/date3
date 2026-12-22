@@ -15,8 +15,10 @@ interface JQueryLike {
     fn: object;
 }
 
-const GETTERS = ['getDate', 'getRange'];
-const METHODS = ['setDate', 'setRange', 'open', 'close', 'setOptions', 'destroy'];
+const GETTERS = ['getDate', 'getRange'] satisfies readonly (keyof Date3)[];
+const METHODS = ['setDate', 'setRange', 'open', 'close', 'setOptions', 'destroy'] satisfies readonly (keyof Date3)[];
+
+type Method = (typeof GETTERS)[number] | (typeof METHODS)[number];
 
 export function install($: JQueryLike): void {
     ($.fn as Record<string, unknown>).date3 = function (this: ArrayLike<Element>, arg?: Partial<Date3Options> | string, ...args: unknown[]): unknown {
@@ -26,11 +28,13 @@ export function install($: JQueryLike): void {
             return this;
         }
         if (arg === 'instance') return els[0] ? Date3.get(els[0]) : undefined;
-        if (!GETTERS.includes(arg) && !METHODS.includes(arg)) throw new Error(`date3: unknown method "${arg}".`);
-        const insts = els.map((el) => Date3.get(el));
+        const getter = (GETTERS as string[]).includes(arg);
+        if (!getter && !(METHODS as string[]).includes(arg)) throw new Error(`date3: unknown method "${arg}".`);
+        // After init a selector can match the original and its display, which share one instance.
+        const insts = [...new Set(els.map((el) => Date3.get(el)))];
         if (insts.some((d) => !d)) throw new Error(`date3: "${arg}" called on an element without date3; call .date3(options) first.`);
-        const call = (d: Date3 | undefined) => (d as unknown as Record<string, (...a: unknown[]) => unknown>)[arg]!(...args);
-        if (GETTERS.includes(arg)) return insts[0] && call(insts[0]);
+        const call = (d: Date3 | undefined) => (d![arg as Method] as (...a: unknown[]) => unknown).apply(d, args);
+        if (getter) return insts[0] && call(insts[0]);
         insts.forEach(call);
         return this;
     };

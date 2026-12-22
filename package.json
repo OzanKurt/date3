@@ -22,7 +22,10 @@
             "types": "./dist/css.d.ts",
             "default": "./src/date3.css"
         },
-        "./themes/*": "./src/themes/*.css",
+        "./themes/*": {
+            "types": "./dist/css.d.ts",
+            "default": "./src/themes/*.css"
+        },
         "./package.json": "./package.json"
     },
     "files": [
@@ -53,7 +56,7 @@
         "url": "git+https://github.com/OzanKurt/date3.git"
     },
     "scripts": {
-        "build": "tsup && node scripts/copy-assets.mjs && node scripts/size.mjs",
+        "build": "tsup && node scripts/copy-assets.mjs && node scripts/check-dist.mjs && node scripts/size.mjs",
         "test": "vitest run",
         "typecheck": "tsc --noEmit"
     },

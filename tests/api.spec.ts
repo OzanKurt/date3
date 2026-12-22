@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import $ from 'jquery';
 import { Date3, date3 } from '../src';
 import { install } from '../src/frameworks/jquery';
@@ -59,6 +59,22 @@ describe('jQuery plugin', () => {
         expect(set.date3('instance')).toBe(Date3.get(els[0]!));
         expect(set.date3('destroy')).toBe(set);
         expect(els.map((el) => Date3.get(el))).toEqual([undefined, undefined]);
+    });
+    it('calls open, close and setOptions once per field, though original and display both match', () => {
+        mount('<input class="o" value="02.01.2026">');
+        q('.o').date3();
+        const set = q('.o');
+        expect(set.length).toBe(2);
+        const inst = set.date3('instance') as Date3;
+        const spies = (['open', 'close', 'setOptions'] as const).map((name) => vi.spyOn(Date3.prototype, name));
+        expect(set.date3('open')).toBe(set);
+        expect(document.querySelector('[data-date]')).not.toBeNull();
+        set.date3('close');
+        expect(document.querySelector('[data-date]')).toBeNull();
+        set.date3('setOptions', { format: 'YYYY' });
+        expect(inst.display!.value).toBe('2026');
+        expect(spies.map((s) => s.mock.calls.length)).toEqual([1, 1, 1]);
+        vi.restoreAllMocks();
     });
     it('throws a clear error before init and for an unknown method', () => {
         mount('<input id="y">');

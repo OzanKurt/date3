@@ -1,0 +1,16 @@
+// Fails the build when a view module was dropped from the output, as a wrong "sideEffects" list once did.
+import { readFileSync, readdirSync } from 'node:fs';
+
+const read = (files) => files.map((f) => readFileSync(f, 'utf8')).join('');
+const builds = {
+    global: read(['dist/date3.global.js']),
+    esm: read(['dist/index.js', ...readdirSync('dist/chunks').filter((f) => f.endsWith('.js')).map((f) => `dist/chunks/${f}`)]),
+};
+for (const [name, code] of Object.entries(builds)) {
+    for (const marker of ['date3__month', 'date3__year']) {
+        if (!code.includes(marker)) {
+            console.error(`check-dist: ${marker} is missing from the ${name} build; check "sideEffects" in package.json.`);
+            process.exit(1);
+        }
+    }
+}
