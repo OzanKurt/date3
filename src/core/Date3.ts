@@ -192,7 +192,8 @@ export class Date3 {
         const v = d && this.withTime(d, this.start);
         this.commit(v, v && this.isRange ? this.end : null, false);
         this.emit('select', this.detail());
-        if (!v || (this.options.mode === 'date' && this.options.autoApply)) return this.dismiss(true);
+        if (!v) return this.dismiss(true);
+        if (this.options.mode === 'date' && this.options.autoApply) return this.done();
         this.view?.render();
         this.view?.focusActive();
     }
@@ -201,7 +202,7 @@ export class Date3 {
     apply(): void {
         const draft = this.draft;
         if (draft?.[1]) this.commit(draft[0], draft[1], false);
-        this.dismiss(true);
+        this.done();
     }
 
     /** @internal Commits a preset from options.ranges, then closes. */
@@ -209,7 +210,7 @@ export class Date3 {
         const r = this.options.ranges?.[label];
         if (!r) return;
         this.commit(this.toDate(r[0]), this.toDate(r[1]), false);
-        this.dismiss(true);
+        this.done(label);
     }
 
     /** @internal Presets from options.ranges with their ends parsed. */
@@ -414,12 +415,18 @@ export class Date3 {
             const range: [Date, Date] = [this.withTime(a, this.start), this.withTime(b, this.end)];
             if (this.options.autoApply) {
                 this.commit(range[0], range[1], false);
-                return this.dismiss(true);
+                return this.done();
             }
             this.draft = range;
         }
         this.view?.render();
         this.view?.focusActive();
+    }
+
+    /** Closes after the user applied a value in the popup. */
+    private done(preset?: string): void {
+        this.dismiss(true);
+        this.options.onApply?.(preset);
     }
 
     /** A copy of the day that keeps the time of day already chosen. */
@@ -474,7 +481,9 @@ export class Date3 {
         // The value hook must not read back a half-written range.
         this.writing = true;
         try {
-            if (endInput) {
+            if (this.options.manual) {
+                // The page writes the value itself.
+            } else if (endInput) {
                 this.input.value = this.text(start, this.storeFormat);
                 endInput.value = this.text(end, this.storeFormat);
             } else {
@@ -513,13 +522,13 @@ export class Date3 {
         const failed = parts.some((p, i) => p.trim() && !dates[i]) || (this.isRange && !endInput && !!raw && parts.length !== 2);
         this.start = failed ? null : (dates[0] ?? null);
         this.end = failed || !this.isRange ? null : (dates[1] ?? null);
-        this.pending = failed ? { text: raw, error: this.messages.invalid, typed: false } : null;
+        this.pending = failed && !this.options.manual ? { text: raw, error: this.messages.invalid, typed: false } : null;
         this.render(failed ? raw : undefined);
         this.setValidity(this.validity());
         if (!silent && `${this.start?.getTime()}|${this.end?.getTime()}` !== before) this.emit('change', this.detail());
     }
 
-    private render(text = this.joined(this.format)): void {
+    private render(text = this.options.manual ? this.input.value : this.joined(this.format)): void {
         if (!this.display) return;
         this.display.value = text;
         this.shown = text;
@@ -527,6 +536,12 @@ export class Date3 {
 
     /** Parses what the user typed on blur or Enter; a failure keeps the text. */
     private typed(raw = this.display!.value, quiet = false): void {
+        // The page owns the value: hand it the typed text as a native field would.
+        if (this.options.manual) {
+            this.input.value = raw;
+            for (const type of ['input', 'change']) this.input.dispatchEvent(new Event(type, { bubbles: true }));
+            return;
+        }
         const text = raw.trim();
         // A quiet re-check must not mark a half-typed correction in the display as already processed.
         if (!quiet) this.shown = raw;
@@ -546,6 +561,7 @@ export class Date3 {
     }
 
     private validity(): string {
+        if (this.options.manual) return this.input.required && !this.input.value ? this.messages.required : '';
         if (this.pending) return this.pending.error;
         if (!this.start && !this.end) return this.input.required ? this.messages.required : '';
         if (this.isRange && (!this.start || !this.end)) return this.messages.invalid;

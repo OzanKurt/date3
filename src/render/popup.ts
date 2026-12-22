@@ -40,6 +40,8 @@ export function createPopup(inst: Date3): PopupView {
     display.setAttribute('aria-expanded', 'true');
     display.setAttribute('aria-controls', root.id);
 
+    const place = () => placePopup(display, root, GAP, inst.options.opens, inst.options.drops);
+
     let view: View;
     const ctx: PopupContext = {
         inst,
@@ -63,7 +65,7 @@ export function createPopup(inst: Date3): PopupView {
         apply.disabled = !!inst.anchor;
         root.setAttribute('aria-labelledby', `${root.id}-title`);
         body.querySelector('.date3__title')?.setAttribute('id', `${root.id}-title`);
-        placePopup(display, root, GAP);
+        place();
     }
 
     function focusActive(): void {
@@ -172,9 +174,8 @@ export function createPopup(inst: Date3): PopupView {
     };
     on(root, 'focusout', leave);
     on(display, 'focusout', leave);
-    const reposition = () => placePopup(display, root, GAP);
-    on(window, 'resize', reposition);
-    on(window, 'scroll', reposition, true);
+    on(window, 'resize', place);
+    on(window, 'scroll', place, true);
     const modal = display.closest('.modal');
     if (modal) {
         const hide = () => inst.dismiss(false);

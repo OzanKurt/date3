@@ -28,15 +28,17 @@ export function computeFlip(rect: { top: number; bottom: number }, popupHeight: 
 }
 
 /** Place the popup with fixed (viewport) coordinates under or above the control, clamped to the screen. */
-export function placePopup(control: HTMLElement, popup: HTMLElement, gap: number): void {
+export function placePopup(control: HTMLElement, popup: HTMLElement, gap: number, opens?: 'left' | 'right' | 'center', drops?: 'up' | 'down' | 'auto'): void {
     const s = popup.style;
     s.position = 'fixed';
     const cr = control.getBoundingClientRect();
     const vw = document.documentElement.clientWidth;
     const vh = window.innerHeight;
     s.right = 'auto';
-    s.left = `${Math.max(EDGE, Math.min(cr.left, vw - popup.offsetWidth - EDGE))}px`;
-    if (computeFlip(cr, popup.offsetHeight || 0, vh)) {
+    const w = popup.offsetWidth;
+    const x = opens === 'left' ? cr.right - w : opens === 'center' ? cr.left + (cr.width - w) / 2 : cr.left;
+    s.left = `${Math.max(EDGE, Math.min(x, vw - w - EDGE))}px`;
+    if (drops === 'up' || (drops !== 'down' && computeFlip(cr, popup.offsetHeight || 0, vh))) {
         s.top = 'auto';
         s.bottom = `${vh - cr.top + gap}px`;
     } else {

@@ -41,6 +41,14 @@ export interface Date3Options {
     weekStart?: number;
     /** Reserved for an inline calendar. */
     inline?: false;
+    /** Side of the field the popup lines up with: `right` means it extends rightwards (the default). */
+    opens?: 'left' | 'right' | 'center';
+    /** Open below or above the field; `auto` (the default) picks the side with room. */
+    drops?: 'up' | 'down' | 'auto';
+    /** @internal Compat: picks leave the input's text to the page, which also owns its validity. */
+    manual?: boolean;
+    /** @internal Compat: called after the user applies a value in the popup, once it has closed. */
+    onApply?: (preset?: string) => void;
     /** Overrides for UI strings. */
     messages?: Partial<Messages>;
 }

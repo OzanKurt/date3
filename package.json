@@ -21,6 +21,10 @@
             "types": "./dist/compat/datepicker.d.ts",
             "default": "./dist/compat/datepicker.js"
         },
+        "./compat/daterangepicker": {
+            "types": "./dist/compat/daterangepicker.d.ts",
+            "default": "./dist/compat/daterangepicker.js"
+        },
         "./global": "./dist/date3.global.js",
         "./css": {
             "types": "./dist/css.d.ts",
@@ -48,7 +52,10 @@
         "./dist/date3.global.js",
         "./src/compat/datepicker.ts",
         "./dist/compat/datepicker.js",
-        "./dist/date3.compat.datepicker.js"
+        "./dist/date3.compat.datepicker.js",
+        "./src/compat/daterangepicker.ts",
+        "./dist/compat/daterangepicker.js",
+        "./dist/date3.compat.daterangepicker.js"
     ],
     "keywords": [
         "datepicker",

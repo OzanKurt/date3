@@ -6,7 +6,7 @@
 import { Date3 } from '../core/Date3';
 import { formatDate } from '../core/format';
 import type { Date3Options } from '../types';
-import { registerPlugin, resolveTarget, trigger, type JQueryCollection } from './shared';
+import { openOnClick, registerPlugin, resolveTarget, trigger, type JQueryCollection } from './shared';
 
 export { install } from './shared';
 
@@ -99,20 +99,14 @@ function create(target: Element, call: DatepickerOptions): State {
     });
     inst.on('close', ({ date }) => fire('hide', { date }));
 
-    // Add-on buttons of a wrapper, and a button target, open the picker.
-    const click = (e: Event) => {
-        const inPopup = e.composedPath().some((n) => (n as Element).classList?.contains('date3__popup'));
-        const t = e.target as Element;
-        if (!inPopup && !t.closest('input') && Date3.get(input) === inst) inst.open();
-    };
-    if (anchor !== input) anchor.addEventListener('click', click);
+    const unclick = openOnClick(anchor, inst);
 
     const state: State = {
         inst,
         format,
         shown: display?.value ?? '',
         destroy() {
-            anchor.removeEventListener('click', click);
+            unclick();
             inst.destroy();
             for (const el of [target, input, display]) if (el) states.delete(el);
             if (proxy) input.remove();

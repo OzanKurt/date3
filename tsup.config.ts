@@ -4,8 +4,8 @@ import { defineConfig } from 'tsup';
 const coreGlobal = {
     name: 'core-global',
     setup(build: { onResolve: Function; onLoad: Function }) {
-        build.onResolve({ filter: /\/(core\/\w+|i18n)$/ }, (a: { path: string }) => ({ path: a.path, namespace: 'core-global' }));
-        build.onLoad({ filter: /.*/, namespace: 'core-global' }, () => ({ contents: 'export const { Date3, ISO, formatDate, parseDate } = window.Date3;' }));
+        build.onResolve({ filter: /\/(core\/\w+|i18n)$|^\.\/dates$/ }, (a: { path: string }) => ({ path: a.path, namespace: 'core-global' }));
+        build.onLoad({ filter: /.*/, namespace: 'core-global' }, () => ({ contents: 'export const { Date3, ISO, formatDate, parseDate, toDate, momentFormat, dateObject } = window.Date3;' }));
     },
 };
 
@@ -14,7 +14,7 @@ const shared = { target: 'es2021', sourcemap: true, minify: true } as const;
 export default defineConfig([
     {
         ...shared,
-        entry: { index: 'src/index.ts', 'frameworks/jquery': 'src/frameworks/jquery.ts', 'compat/datepicker': 'src/compat/datepicker.ts' },
+        entry: { index: 'src/index.ts', 'frameworks/jquery': 'src/frameworks/jquery.ts', 'compat/datepicker': 'src/compat/datepicker.ts', 'compat/daterangepicker': 'src/compat/daterangepicker.ts' },
         format: ['esm'],
         dts: true,
         splitting: true,
@@ -32,7 +32,10 @@ export default defineConfig([
     },
     {
         ...shared,
-        entry: { 'date3.compat.datepicker': 'src/global-compat-datepicker.ts' },
+        entry: {
+            'date3.compat.datepicker': 'src/global-compat-datepicker.ts',
+            'date3.compat.daterangepicker': 'src/global-compat-daterangepicker.ts',
+        },
         format: ['iife'],
         esbuildPlugins: [coreGlobal],
         outExtension: () => ({ js: '.js' }),
