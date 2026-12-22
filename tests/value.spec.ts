@@ -89,3 +89,51 @@ describe('value model', () => {
         expect(split.getRange()[1]?.getDate()).toBe(4);
     });
 });
+
+describe('fix round 1', () => {
+    it('runs in Europe/Berlin', () => {
+        expect(new Date(2026, 6, 1).getTimezoneOffset()).toBe(-120);
+    });
+    it('keeps an invalid typed value through setOptions and a disabled toggle', async () => {
+        const el = mount('<input value="01.02.2026">').querySelector('input')!;
+        const d = new Date3(el);
+        typeText(d.display!, 'junk'); blur(d.display!);
+        d.setOptions({ minuteStep: 5 });
+        expect([el.value, d.display!.value, d.display!.validationMessage]).toEqual(['01.02.2026', 'junk', MESSAGES.en.invalid]);
+        el.disabled = true; await Promise.resolve();
+        el.disabled = false; await Promise.resolve();
+        expect(d.display!.validationMessage).toBe(MESSAGES.en.invalid);
+    });
+    it('keeps an invalid server value through setOptions without writing', () => {
+        const el = mount('<input value="junk">').querySelector('input')!;
+        const d = new Date3(el);
+        const writes = vi.fn(); el.addEventListener('input', writes); el.addEventListener('change', writes);
+        d.setOptions({ format: 'DD-MM-YYYY' });
+        expect([el.value, d.display!.value, d.display!.validationMessage]).toEqual(['junk', 'junk', MESSAGES.en.invalid]);
+        expect(writes).not.toHaveBeenCalled();
+    });
+    it('dispatches input and change on the original once each per own write', () => {
+        const el = mount('<input>').querySelector('input')!;
+        const d = new Date3(el);
+        const input = vi.fn(); const change = vi.fn();
+        el.addEventListener('input', input); el.addEventListener('change', change);
+        d.setDate(new Date(2026, 0, 2));
+        expect([input.mock.calls.length, change.mock.calls.length]).toEqual([1, 1]);
+    });
+    it('fails a required empty form through the display, not the hidden original', () => {
+        const form = mount('<form><input name="d" required></form>') as HTMLFormElement;
+        const el = form.querySelector('input')!;
+        const d = new Date3(el);
+        expect(form.checkValidity()).toBe(false);
+        expect(el.validationMessage).toBe('');
+        expect(d.display!.validationMessage).toBe(MESSAGES.en.required);
+    });
+    it('reads native values with seconds and fractions', () => {
+        const root = mount('<input type="time" value="10:30:00"><input type="datetime-local" value="2026-03-15T10:30:00.123">');
+        const [t, dt] = root.querySelectorAll('input');
+        const a = new Date3(t!, { mode: 'time', native: 'always' });
+        const b = new Date3(dt!, { mode: 'datetime', native: 'always' });
+        expect([a.getDate()?.getHours(), a.getDate()?.getMinutes(), a.display!.value]).toEqual([10, 30, '10:30']);
+        expect([b.getDate()?.getDate(), b.getDate()?.getMinutes(), b.display!.value]).toEqual([15, 30, '15.03.2026 10:30']);
+    });
+});

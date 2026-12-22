@@ -43,6 +43,12 @@ export class Date3 {
     private shown = '';
     /** ISO format of the native type the input had, or undefined for a text input. */
     private nativeIso: string | undefined;
+    /** Text that failed to parse or validate (typed or from outside) and its message; kept until a real value replaces it. */
+    private pending: { text: string; error: string } | null = null;
+    /** Constraints parsed once per options change, since the calendar checks every visible day. */
+    private min: Date | null = null;
+    private max: Date | null = null;
+    private disabledDates: Date[] | ((d: Date) => boolean) | undefined;
 
     constructor(input: HTMLInputElement, options: Partial<Date3Options> = {}) {
         Date3.get(input)?.destroy();
@@ -62,6 +68,7 @@ export class Date3 {
             this.listen(target, 'input', sync);
             this.listen(target, 'change', sync);
         }
+        this.parseConstraints();
         this.sync(true);
     }
 
@@ -98,6 +105,9 @@ export class Date3 {
 
     setOptions(p: Partial<Date3Options>): void {
         Object.assign(this.options, p);
+        this.parseConstraints();
+        // Pending text is not a value: rewriting would replace the server value or the typed text with the last valid one.
+        if (this.pending) return this.setValidity(this.validity());
         // Rewrites the stored value when a format changed; never announces it as a user change.
         this.commit(this.start, this.end, true);
     }
@@ -111,8 +121,7 @@ export class Date3 {
     /** True when a day cannot be picked: outside min/max, a disabled weekday or a disabled date. */
     isDisabled(d: Date): boolean {
         if (this.kind !== 'time') {
-            const min = this.toDate(this.options.min ?? null);
-            const max = this.toDate(this.options.max ?? null);
+            const { min, max } = this;
             if ((min && compareDay(d, min) < 0) || (max && compareDay(d, max) > 0)) return true;
         }
         return this.blocked(d);
@@ -191,8 +200,9 @@ export class Date3 {
             display.id = id;
         }
         input.dataset.date3Type = type ?? 'text';
-        // A text type keeps any stored format (a native date input would drop non-ISO values) and constraint validation.
-        input.type = 'text';
+        // A hidden type keeps any stored format (a native date input would drop non-ISO values) and is barred from
+        // constraint validation, so the browser never blocks submission on a control it cannot show a bubble for.
+        input.type = 'hidden';
         input.hidden = true;
         input.setAttribute('aria-hidden', 'true');
         input.after(display);
@@ -216,7 +226,6 @@ export class Date3 {
             if (ariaHidden === null) input.removeAttribute('aria-hidden');
             else input.setAttribute('aria-hidden', ariaHidden);
             if (id) input.id = id;
-            input.setCustomValidity('');
         });
         return display;
     }
@@ -225,9 +234,11 @@ export class Date3 {
     private toDate(v: Date | string | null | undefined): Date | null {
         if (v instanceof Date) return valid(v);
         if (!v) return null;
-        const formats = [this.options.submitFormat, this.format, ISO.datetime, ISO.date, ISO.time];
+        // Native inputs and Laravel TIME columns may carry seconds and fractions; they are read, never written back.
+        const text = v.replace(/(:\d{2})\.\d+$/, '$1');
+        const formats = [this.options.submitFormat, this.format, ISO.datetime, `${ISO.datetime}:ss`, ISO.date, ISO.time, `${ISO.time}:ss`];
         for (const f of formats) {
-            const d = f ? parseDate(v, f, this.locale) : null;
+            const d = f ? parseDate(text, f, this.locale) : null;
             if (d) return d;
         }
         return null;
@@ -254,6 +265,7 @@ export class Date3 {
 
     /** Writes both inputs from the given dates, then validates and announces a real change. */
     private commit(start: Date | null, end: Date | null, silent: boolean): void {
+        this.pending = null;
         this.start = start;
         this.end = end;
         const before = this.values();
@@ -294,8 +306,9 @@ export class Date3 {
         const failed = parts.some((p, i) => p.trim() && !dates[i]) || (this.isRange && !endInput && !!raw && parts.length !== 2);
         this.start = failed ? null : (dates[0] ?? null);
         this.end = failed || !this.isRange ? null : (dates[1] ?? null);
+        this.pending = failed ? { text: raw, error: this.messages.invalid } : null;
         this.render(failed ? raw : undefined);
-        this.setValidity(failed ? this.messages.invalid : this.validity());
+        this.setValidity(this.validity());
         if (!silent && `${this.start?.getTime()}|${this.end?.getTime()}` !== before) this.emit('change', this.detail());
     }
 
@@ -317,6 +330,7 @@ export class Date3 {
         if (dates.some((d) => !d) || (this.isRange && parts.length !== 2)) error = this.messages.invalid;
         else error = this.check(dates[0]!, dates[1] ?? null);
         if (error) {
+            this.pending = { text: display.value, error };
             this.setValidity(error);
             this.emit('invalid', this.detail(display.value));
             return;
@@ -325,6 +339,7 @@ export class Date3 {
     }
 
     private validity(): string {
+        if (this.pending) return this.pending.error;
         if (!this.start && !this.end) return this.input.required ? this.messages.required : '';
         if (this.isRange && (!this.start || !this.end)) return this.messages.invalid;
         return this.check(this.start!, this.end);
@@ -333,8 +348,7 @@ export class Date3 {
     /** Localized message for a value that breaks a constraint, or ''. */
     private check(start: Date, end: Date | null): string {
         const m = this.messages;
-        const min = this.toDate(this.options.min ?? null);
-        const max = this.toDate(this.options.max ?? null);
+        const { min, max } = this;
         if (end && this.compare(end, start) < 0) return m.invalid;
         for (const d of end ? [start, end] : [start]) {
             if (min && this.compare(d, min) < 0) return m.min.replace('{date}', this.text(min, this.format));
@@ -353,18 +367,22 @@ export class Date3 {
     }
 
     private blocked(d: Date): boolean {
-        const { disabledDaysOfWeek: days, disabledDates: dates } = this.options;
-        if (days?.includes(d.getDay())) return true;
+        const dates = this.disabledDates;
+        if (this.options.disabledDaysOfWeek?.includes(d.getDay())) return true;
         if (typeof dates === 'function') return dates(d);
-        return !!dates?.some((x) => {
-            const date = this.toDate(x);
-            return !!date && sameDay(date, d);
-        });
+        return !!dates?.some((x) => sameDay(x, d));
+    }
+
+    private parseConstraints(): void {
+        const { min, max, disabledDates: dates } = this.options;
+        this.min = this.toDate(min);
+        this.max = this.toDate(max);
+        this.disabledDates = typeof dates === 'function' ? dates : dates?.map((x) => this.toDate(x)).filter((x): x is Date => !!x);
     }
 
     private setValidity(message: string): void {
         if (!this.display) return;
+        // Only the visible control carries the message: the hidden original is excluded from validation.
         this.display.setCustomValidity(message);
-        this.input.setCustomValidity(message);
     }
 }
