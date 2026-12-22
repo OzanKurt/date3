@@ -1,0 +1,370 @@
+import { ISO, formatDate, parseDate } from './format';
+import { compareDay, sameDay } from './calendar';
+import { messages, type Messages } from '../i18n';
+import type { Date3Detail, Date3Event, Date3Options, PopupView } from '../types';
+
+export const DEFAULTS: Date3Options = {
+    mode: 'date',
+    native: 'auto',
+    minuteStep: 1,
+    timeUi: 'digital',
+    separator: ' - ',
+    autoApply: true,
+    appendTo: 'body',
+};
+
+const FORMATS = { date: 'DD.MM.YYYY', time: 'HH:mm', datetime: 'DD.MM.YYYY HH:mm' } as const;
+const NATIVE: Record<string, string> = { date: ISO.date, time: ISO.time, 'datetime-local': ISO.datetime };
+
+const instances = new WeakMap<Element, Date3>();
+
+const valid = (d: Date | null): Date | null => (d && !Number.isNaN(d.getTime()) ? new Date(d) : null);
+const seconds = (d: Date) => d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+
+export class Date3 {
+    static get(el: Element): Date3 | undefined {
+        return instances.get(el);
+    }
+
+    readonly input: HTMLInputElement;
+    readonly display: HTMLInputElement | null = null;
+    readonly options: Date3Options;
+
+    protected openCleanups: (() => void)[] = [];
+    protected view: PopupView | null = null;
+    protected isOpen = false;
+
+    private cleanups: (() => void)[] = [];
+    private handlers = new Map<Date3Event, Set<(detail: Date3Detail) => void>>();
+    private start: Date | null = null;
+    private end: Date | null = null;
+    private writing = false;
+    /** Display text last rendered or processed, so a blur after Enter does not parse twice. */
+    private shown = '';
+    /** ISO format of the native type the input had, or undefined for a text input. */
+    private nativeIso: string | undefined;
+
+    constructor(input: HTMLInputElement, options: Partial<Date3Options> = {}) {
+        Date3.get(input)?.destroy();
+        instances.set(input, this);
+        this.input = input;
+        this.options = { ...DEFAULTS, ...options };
+        const type = input.getAttribute('type');
+        this.nativeIso = NATIVE[input.type];
+
+        const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+        const leaveNative = this.nativeIso && (this.options.native === 'never' || (this.options.native === 'auto' && coarse));
+        if (!leaveNative) this.display = this.mount(type);
+
+        const sync = () => this.writing || this.sync(false);
+        for (const target of [input, this.endInput]) {
+            if (!target) continue;
+            this.listen(target, 'input', sync);
+            this.listen(target, 'change', sync);
+        }
+        this.sync(true);
+    }
+
+    getDate(): Date | null {
+        return valid(this.start);
+    }
+
+    setDate(v: Date | string | null, opts: { silent?: boolean } = {}): void {
+        this.commit(this.toDate(v), this.isRange ? this.end : null, !!opts.silent);
+    }
+
+    getRange(): [Date | null, Date | null] {
+        return [valid(this.start), valid(this.end)];
+    }
+
+    setRange(start: Date | string | null, end: Date | string | null, opts: { silent?: boolean } = {}): void {
+        this.commit(this.toDate(start), this.toDate(end), !!opts.silent);
+    }
+
+    open(): void {
+        if (this.isOpen) return;
+        this.isOpen = true;
+        this.emit('open', this.detail());
+    }
+
+    close(): void {
+        if (!this.isOpen) return;
+        this.isOpen = false;
+        this.openCleanups.splice(0).forEach((fn) => fn());
+        this.view?.destroy();
+        this.view = null;
+        this.emit('close', this.detail());
+    }
+
+    setOptions(p: Partial<Date3Options>): void {
+        Object.assign(this.options, p);
+        // Rewrites the stored value when a format changed; never announces it as a user change.
+        this.commit(this.start, this.end, true);
+    }
+
+    on(event: Date3Event, fn: (detail: Date3Detail) => void): () => void {
+        const set = this.handlers.get(event) ?? new Set();
+        this.handlers.set(event, set.add(fn));
+        return () => set.delete(fn);
+    }
+
+    /** True when a day cannot be picked: outside min/max, a disabled weekday or a disabled date. */
+    isDisabled(d: Date): boolean {
+        if (this.kind !== 'time') {
+            const min = this.toDate(this.options.min ?? null);
+            const max = this.toDate(this.options.max ?? null);
+            if ((min && compareDay(d, min) < 0) || (max && compareDay(d, max) > 0)) return true;
+        }
+        return this.blocked(d);
+    }
+
+    destroy(): void {
+        this.close();
+        this.cleanups.splice(0).forEach((fn) => fn());
+        this.handlers.clear();
+        if (instances.get(this.input) === this) instances.delete(this.input);
+    }
+
+    protected listen<K extends keyof HTMLElementEventMap>(target: EventTarget, type: K | string, fn: (e: HTMLElementEventMap[K]) => void, opts?: AddEventListenerOptions): () => void {
+        const handler = fn as EventListener;
+        target.addEventListener(type, handler, opts);
+        const off = () => target.removeEventListener(type, handler, opts);
+        this.cleanups.push(off);
+        return off;
+    }
+
+    protected emit(name: Date3Event, detail: Date3Detail): void {
+        this.handlers.get(name)?.forEach((fn) => fn(detail));
+        this.input.dispatchEvent(new CustomEvent(`date3:${name}`, { bubbles: true, detail }));
+    }
+
+    private get kind(): 'date' | 'time' | 'datetime' {
+        const mode = this.options.mode;
+        return mode === 'range' ? 'date' : mode === 'datetime-range' ? 'datetime' : mode;
+    }
+
+    private get isRange(): boolean {
+        return this.options.mode === 'range' || this.options.mode === 'datetime-range';
+    }
+
+    private get format(): string {
+        return this.options.format ?? FORMATS[this.kind];
+    }
+
+    private get storeFormat(): string {
+        return this.options.submitFormat ?? this.nativeIso ?? this.format;
+    }
+
+    private get locale(): string {
+        return this.options.locale ?? (document.documentElement.lang || navigator.language || 'en');
+    }
+
+    private get messages(): Messages {
+        return { ...messages(this.locale), ...this.options.messages };
+    }
+
+    private get endInput(): HTMLInputElement | null {
+        const e = this.options.endInput;
+        return typeof e === 'string' ? document.querySelector<HTMLInputElement>(e) : (e ?? null);
+    }
+
+    private mount(type: string | null): HTMLInputElement {
+        const input = this.input;
+        const display = document.createElement('input');
+        display.type = 'text';
+        display.className = `date3__display ${input.className}`.trim();
+        display.autocomplete = 'off';
+        if (input.placeholder) display.placeholder = input.placeholder;
+        if (this.options.mode === 'time' && this.options.timeUi === 'dial') display.inputMode = 'none';
+        const mirror = () => {
+            display.disabled = input.disabled;
+            display.readOnly = input.readOnly;
+            display.required = input.required;
+        };
+        mirror();
+
+        const id = input.id;
+        const hidden = input.hidden;
+        const ariaHidden = input.getAttribute('aria-hidden');
+        if (id) {
+            input.id = `${id}__value`;
+            display.id = id;
+        }
+        input.dataset.date3Type = type ?? 'text';
+        // A text type keeps any stored format (a native date input would drop non-ISO values) and constraint validation.
+        input.type = 'text';
+        input.hidden = true;
+        input.setAttribute('aria-hidden', 'true');
+        input.after(display);
+
+        const observer = new MutationObserver(() => {
+            mirror();
+            this.setValidity(this.validity());
+        });
+        observer.observe(input, { attributes: true, attributeFilter: ['disabled', 'readonly', 'required'] });
+
+        this.listen(display, 'blur', () => display.value !== this.shown && this.typed());
+        this.listen(display, 'keydown', (e: KeyboardEvent) => e.key === 'Enter' && this.typed());
+
+        this.cleanups.push(() => {
+            observer.disconnect();
+            display.remove();
+            if (type === null) input.removeAttribute('type');
+            else input.setAttribute('type', type);
+            delete input.dataset.date3Type;
+            input.hidden = hidden;
+            if (ariaHidden === null) input.removeAttribute('aria-hidden');
+            else input.setAttribute('aria-hidden', ariaHidden);
+            if (id) input.id = id;
+            input.setCustomValidity('');
+        });
+        return display;
+    }
+
+    /** Strings parse with submitFormat, then format, then ISO. Invalid input becomes null. */
+    private toDate(v: Date | string | null | undefined): Date | null {
+        if (v instanceof Date) return valid(v);
+        if (!v) return null;
+        const formats = [this.options.submitFormat, this.format, ISO.datetime, ISO.date, ISO.time];
+        for (const f of formats) {
+            const d = f ? parseDate(v, f, this.locale) : null;
+            if (d) return d;
+        }
+        return null;
+    }
+
+    private text(d: Date | null, format: string): string {
+        return d ? formatDate(d, format, this.locale) : '';
+    }
+
+    private joined(format: string): string {
+        if (!this.isRange) return this.text(this.start, format);
+        return this.start || this.end ? this.text(this.start, format) + this.options.separator + this.text(this.end, format) : '';
+    }
+
+    private values(): string {
+        return `${this.input.value}\n${this.endInput?.value ?? ''}`;
+    }
+
+    private detail(text?: string): Date3Detail {
+        const detail: Date3Detail = { date: this.getDate(), range: this.isRange ? this.getRange() : null, value: this.input.value };
+        if (text !== undefined) detail.text = text;
+        return detail;
+    }
+
+    /** Writes both inputs from the given dates, then validates and announces a real change. */
+    private commit(start: Date | null, end: Date | null, silent: boolean): void {
+        this.start = start;
+        this.end = end;
+        const before = this.values();
+        const endInput = this.isRange ? this.endInput : null;
+        if (endInput) {
+            this.input.value = this.text(start, this.storeFormat);
+            endInput.value = this.text(end, this.storeFormat);
+        } else {
+            this.input.value = this.joined(this.storeFormat);
+        }
+        const changed = this.values() !== before;
+        if (changed) {
+            // Frameworks bound to the original input (x-model, wire:model) listen for these.
+            this.writing = true;
+            try {
+                for (const target of [this.input, endInput]) {
+                    target?.dispatchEvent(new Event('input', { bubbles: true }));
+                    target?.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+            } finally {
+                this.writing = false;
+            }
+        }
+        this.render();
+        this.setValidity(this.validity());
+        if (changed && !silent) this.emit('change', this.detail());
+    }
+
+    /** Reads the original input(s) after an external write. */
+    private sync(silent: boolean): void {
+        const before = `${this.start?.getTime()}|${this.end?.getTime()}`;
+        const raw = this.input.value;
+        const endInput = this.isRange ? this.endInput : null;
+        let parts = [raw];
+        if (endInput) parts = [raw, endInput.value];
+        else if (this.isRange && raw) parts = raw.split(this.options.separator);
+        const dates = parts.map((p) => this.toDate(p.trim()));
+        const failed = parts.some((p, i) => p.trim() && !dates[i]) || (this.isRange && !endInput && !!raw && parts.length !== 2);
+        this.start = failed ? null : (dates[0] ?? null);
+        this.end = failed || !this.isRange ? null : (dates[1] ?? null);
+        this.render(failed ? raw : undefined);
+        this.setValidity(failed ? this.messages.invalid : this.validity());
+        if (!silent && `${this.start?.getTime()}|${this.end?.getTime()}` !== before) this.emit('change', this.detail());
+    }
+
+    private render(text = this.joined(this.format)): void {
+        if (!this.display) return;
+        this.display.value = text;
+        this.shown = text;
+    }
+
+    /** Parses what the user typed on blur or Enter; a failure keeps the text. */
+    private typed(): void {
+        const display = this.display!;
+        const text = display.value.trim();
+        this.shown = display.value;
+        if (!text) return this.commit(null, null, false);
+        const parts = this.isRange ? text.split(this.options.separator) : [text];
+        const dates = parts.map((p) => this.toDate(p.trim()));
+        let error = '';
+        if (dates.some((d) => !d) || (this.isRange && parts.length !== 2)) error = this.messages.invalid;
+        else error = this.check(dates[0]!, dates[1] ?? null);
+        if (error) {
+            this.setValidity(error);
+            this.emit('invalid', this.detail(display.value));
+            return;
+        }
+        this.commit(dates[0]!, dates[1] ?? null, false);
+    }
+
+    private validity(): string {
+        if (!this.start && !this.end) return this.input.required ? this.messages.required : '';
+        if (this.isRange && (!this.start || !this.end)) return this.messages.invalid;
+        return this.check(this.start!, this.end);
+    }
+
+    /** Localized message for a value that breaks a constraint, or ''. */
+    private check(start: Date, end: Date | null): string {
+        const m = this.messages;
+        const min = this.toDate(this.options.min ?? null);
+        const max = this.toDate(this.options.max ?? null);
+        if (end && this.compare(end, start) < 0) return m.invalid;
+        for (const d of end ? [start, end] : [start]) {
+            if (min && this.compare(d, min) < 0) return m.min.replace('{date}', this.text(min, this.format));
+            if (max && this.compare(d, max) > 0) return m.max.replace('{date}', this.text(max, this.format));
+            if (this.kind !== 'time' && this.blocked(d)) return m.disabled;
+            const hours = this.options.enabledHours;
+            if (hours && this.kind !== 'date' && !hours.includes(d.getHours())) return m.disabled;
+        }
+        return '';
+    }
+
+    private compare(a: Date, b: Date): number {
+        if (this.kind === 'date') return compareDay(a, b);
+        if (this.kind === 'time') return seconds(a) - seconds(b);
+        return a.getTime() - b.getTime();
+    }
+
+    private blocked(d: Date): boolean {
+        const { disabledDaysOfWeek: days, disabledDates: dates } = this.options;
+        if (days?.includes(d.getDay())) return true;
+        if (typeof dates === 'function') return dates(d);
+        return !!dates?.some((x) => {
+            const date = this.toDate(x);
+            return !!date && sameDay(date, d);
+        });
+    }
+
+    private setValidity(message: string): void {
+        if (!this.display) return;
+        this.display.setCustomValidity(message);
+        this.input.setCustomValidity(message);
+    }
+}
