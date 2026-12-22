@@ -69,14 +69,9 @@ function create(target: Element, o: DatepickerOptions): State {
     const display = inst.display;
     if (proxy && display) display.tabIndex = -1;
 
-    // date3 moved the id to the display: fire there, where later and delegated handlers look, and on the element
-    // that handlers were bound to before.
-    const field = display ?? input;
-    const host = anchor === input ? field : anchor.contains(field) ? field : anchor;
-    const fire = (type: string, extra: Record<string, unknown> = {}) => {
-        trigger(host, type, extra);
-        if (host !== input) trigger(input, type, extra, false);
-    };
+    // On the field, which keeps its id, so the events bubble to a wrapper target; a proxy's target gets them itself.
+    const host = anchor.contains(input) ? input : anchor;
+    const fire = (type: string, extra: Record<string, unknown> = {}) => trigger(host, type, extra);
 
     inst.on('change', ({ date }) => {
         state.shown = display?.value ?? '';
@@ -127,7 +122,7 @@ function create(target: Element, o: DatepickerOptions): State {
     return state;
 }
 
-/** Reads a value a script wrote with `.val()`: into the display (the element with the id) or into the original. */
+/** Re-reads the field after a script wrote it; a write into the display (a class selector matches both) wins. */
 function update(state: State): void {
     const { inst } = state;
     const { input, display } = inst;

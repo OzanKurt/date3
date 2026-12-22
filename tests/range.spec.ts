@@ -33,7 +33,7 @@ describe('range', () => {
         const root = mount('<input id="a"><input id="b">');
         const d = new Date3(root.querySelector('#a')!, { mode: 'range', endInput: '#b' });
         d.setRange('2026-03-10', '2026-03-12');
-        expect([root.querySelector<HTMLInputElement>('#a__value, #a')!.value, root.querySelector<HTMLInputElement>('#b')!.value]).toEqual(['10.03.2026', '12.03.2026']);
+        expect([root.querySelector<HTMLInputElement>('#a')!.value, root.querySelector<HTMLInputElement>('#b')!.value]).toEqual(['10.03.2026', '12.03.2026']);
     });
     it('applies a preset range', () => {
         const d = make({ mode: 'range', ranges: { Week: [new Date(2026, 2, 9), new Date(2026, 2, 15)] } });

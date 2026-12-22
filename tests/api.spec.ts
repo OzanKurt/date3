@@ -47,7 +47,7 @@ describe('jQuery plugin', () => {
         q('#x').date3('setDate', new Date(2026, 0, 2));
         expect((q('#x').date3('getDate') as Date).getDate()).toBe(2);
         expect(q('#x').val()).toBe('2026/01/02');
-        expect(q('#x__value').val()).toBe('2026/01/02');
+        expect(q('#x__display').val()).toBe('2026/01/02');
     });
     it('applies methods to all, reads the first and returns the set', () => {
         mount('<input class="r"><input class="r">');

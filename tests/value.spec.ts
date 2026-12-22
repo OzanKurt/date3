@@ -19,12 +19,42 @@ describe('value model', () => {
         expect($(n!).val()).toBe('2026-03-15');
         expect($(form).serialize()).toBe('d=15-03-2026&n=2026-03-15');
     });
-    it('moves the id to the display input so labels still work', () => {
-        const root = mount('<label for="x">X</label><input id="x">');
+    it('keeps the id on the original and focuses the display from its label', () => {
+        const root = mount('<label for="x">X</label><label id="own"><input id="x"></label>');
+        const [forLabel, wrapping] = root.querySelectorAll('label');
         const d = new Date3(root.querySelector('input')!);
-        expect(root.querySelector('label')!.control).toBe(d.display);
+        expect(document.getElementById('x')).toBe(d.input);
+        expect(d.display!.id).toBe('x__display');
+        expect(d.display!.getAttribute('aria-labelledby')).toBe('x__label own');
+        forLabel!.click();
+        expect(document.activeElement).toBe(d.display);
+        d.display!.blur();
+        wrapping!.click();
+        expect(document.activeElement).toBe(d.display);
         d.destroy();
-        expect(root.querySelector('#x')).toBe(d.input);
+        expect(document.getElementById('x')).toBe(d.input);
+        expect(forLabel!.hasAttribute('id')).toBe(false);
+        expect(wrapping!.id).toBe('own');
+        expect(d.display!.isConnected).toBe(false);
+    });
+    it('follows a jQuery .val() write and fires change handlers bound by id', () => {
+        mount('<input id="x">');
+        const d = new Date3(document.getElementById('x') as HTMLInputElement, { format: 'DD.MM.YYYY' });
+        $('#x').val('17.03.2026');
+        expect(d.display!.value).toBe('17.03.2026');
+        expect(d.getDate()?.getDate()).toBe(17);
+        const fn = vi.fn();
+        $('#x').on('change', fn);
+        d.setDate(new Date(2026, 2, 18));
+        expect(fn).toHaveBeenCalledTimes(1);
+        expect($('#x').val()).toBe('18.03.2026');
+    });
+    it('removes the value hook on destroy', () => {
+        const el = mount('<input>').querySelector('input')!;
+        const d = new Date3(el);
+        expect(Object.getOwnPropertyDescriptor(el, 'value')).toBeDefined();
+        d.destroy();
+        expect(Object.getOwnPropertyDescriptor(el, 'value')).toBeUndefined();
     });
     it('keeps an unparsable typed value and fires invalid', () => {
         const el = mount('<input>').querySelector('input')!;

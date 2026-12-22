@@ -4,7 +4,6 @@ import { ISO, formatDate, parseDate } from '../core/format';
 
 export interface JQueryCollection extends ArrayLike<Element> {
     trigger(event: unknown): unknown;
-    triggerHandler(event: unknown): unknown;
 }
 
 export interface JQueryLike {
@@ -118,15 +117,15 @@ export function dateObject(d: Date | null, format: string, locale: string): Mome
     };
 }
 
-/** Fires an old plugin's event. `bubbles: false` reaches only the handlers bound on the element itself. */
-export function trigger(el: HTMLElement, type: string, extra: Record<string, unknown>, bubbles = true): void {
+/** Fires an old plugin's event, bubbling. */
+export function trigger(el: HTMLElement, type: string, extra: Record<string, unknown>): void {
     const $ = installed ?? win().jQuery;
     if ($) {
         // jQuery reads `name.namespace` from a string only; an Event object needs the two apart.
         const [name, ...namespace] = type.split('.');
         const event = $.Event(name!, namespace.length ? { ...extra, namespace: namespace.join('.') } : extra);
-        $(el)[bubbles ? 'trigger' : 'triggerHandler'](event);
+        $(el).trigger(event);
         return;
     }
-    el.dispatchEvent(Object.assign(new CustomEvent(type, { bubbles, detail: extra }), extra));
+    el.dispatchEvent(Object.assign(new CustomEvent(type, { bubbles: true, detail: extra }), extra));
 }

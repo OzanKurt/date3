@@ -18,6 +18,8 @@ const FORMATS = { date: 'DD.MM.YYYY', time: 'HH:mm', datetime: 'DD.MM.YYYY HH:mm
 const NATIVE: Record<string, string> = { date: ISO.date, time: ISO.time, 'datetime-local': ISO.datetime };
 
 const instances = new WeakMap<Element, Date3>();
+/** Numbers label ids for originals without an id. */
+let seq = 0;
 
 const valid = (d: Date | null): Date | null => (d && !Number.isNaN(d.getTime()) ? new Date(d) : null);
 const seconds = (d: Date) => d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
@@ -56,7 +58,7 @@ export class Date3 {
     private draft: [Date, Date | null] | null = null;
 
     constructor(input: HTMLInputElement, options: Partial<Date3Options> = {}) {
-        // The display takes over the id and classes, so a second init may be handed the display.
+        // The display copies the classes, so a second init may be handed the display.
         const previous = Date3.get(input);
         if (previous) {
             input = previous.input;
@@ -82,6 +84,20 @@ export class Date3 {
             if (!target) continue;
             this.listen(target, 'input', sync);
             this.listen(target, 'change', sync);
+            // Page code such as jQuery's `.val(x)` writes the value without an event; treat it as a write followed by `input`.
+            const { get, set } = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!;
+            Object.defineProperty(target, 'value', {
+                configurable: true,
+                enumerable: true,
+                get() {
+                    return get!.call(this);
+                },
+                set(v: string) {
+                    set!.call(this, v);
+                    sync();
+                },
+            });
+            this.cleanups.push(() => delete (target as { value?: string }).value);
         }
         // Hidden inputs reset to their value attribute, which date3's writes replaced, so put the server defaults back.
         this.listen(document, 'reset', (e) => {
@@ -89,7 +105,12 @@ export class Date3 {
             // After the browser's own reset, which also lets a listener cancel it.
             setTimeout(() => {
                 if (e.defaultPrevented || instances.get(input) !== this) return;
-                if (this.display) defaults.forEach(([el, v]) => (el.value = v));
+                this.writing = true;
+                try {
+                    if (this.display) defaults.forEach(([el, v]) => (el.value = v));
+                } finally {
+                    this.writing = false;
+                }
                 this.sync(false);
             });
         });
@@ -317,13 +338,23 @@ export class Date3 {
         };
         mirror();
 
+        // The id stays on the original, where labels, scripts and validation look; its labels focus the display.
         const id = input.id;
         const hidden = input.hidden;
         const ariaHidden = input.getAttribute('aria-hidden');
-        if (id) {
-            input.id = `${id}__value`;
-            display.id = id;
-        }
+        if (id) display.id = `${id}__display`;
+        // Read before the type becomes hidden, which has no labels.
+        const labels = Array.from(input.labels ?? []);
+        const labelIds: HTMLLabelElement[] = [];
+        const base = id || `date3-${++seq}`;
+        labels.forEach((label, i) => {
+            if (!label.id) {
+                label.id = `${base}__label${i ? i + 1 : ''}`;
+                labelIds.push(label);
+            }
+            this.listen(label, 'click', (e: MouseEvent) => e.target !== display && display.focus());
+        });
+        if (labels.length) display.setAttribute('aria-labelledby', labels.map((l) => l.id).join(' '));
         input.dataset.date3Type = type ?? 'text';
         // A hidden type keeps any stored format (a native date input would drop non-ISO values) and is barred from
         // constraint validation, so the browser never blocks submission on a control it cannot show a bubble for.
@@ -362,7 +393,7 @@ export class Date3 {
             input.hidden = hidden;
             if (ariaHidden === null) input.removeAttribute('aria-hidden');
             else input.setAttribute('aria-hidden', ariaHidden);
-            if (id) input.id = id;
+            labelIds.forEach((l) => l.removeAttribute('id'));
         });
         return display;
     }
@@ -435,12 +466,15 @@ export class Date3 {
         this.end = end;
         const before = this.values();
         const endInput = this.isRange ? this.endInput : null;
+        // The value hook must not read back a half-written range.
+        this.writing = true;
         if (endInput) {
             this.input.value = this.text(start, this.storeFormat);
             endInput.value = this.text(end, this.storeFormat);
         } else {
             this.input.value = this.joined(this.storeFormat);
         }
+        this.writing = false;
         const changed = this.values() !== before;
         if (changed) {
             // Frameworks bound to the original input (x-model, wire:model) listen for these.
