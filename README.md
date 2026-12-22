@@ -57,6 +57,8 @@ $('#due').date3('destroy');
 - The `id`, `name` and labels stay on the original. The display gets `<id>__display` and copies the original's classes, so a class selector matches both.
 - Writing the original from outside (`el.value = x`, `$(el).val(x)`) re-syncs the display.
 - Native inputs are left alone on touch devices (`native: 'auto'`), so the OS picker stays.
+- Values and typed text are read in `submitFormat`, then `format`, then ISO (`YYYY-MM-DD`, `YYYY-MM-DDTHH:mm`, the same with a space instead of the `T` as Laravel and MySQL print it, seconds optional, and `HH:mm` in `time` mode). A server value in another format than the stored one is displayed but posted unchanged until the user picks or types; the Laravel component normalises its `value` for that reason.
+- A native input's `min` and `max` attributes apply when the `min` and `max` options are unset.
 - Typed text is parsed strictly against the formats on blur and Enter. Text that does not parse or breaks a limit stays in the display, fires `invalid` and sets `setCustomValidity` on the display, while the original keeps its previous value. Validate on the server too.
 - `parseDate` with a time-only format returns a `Date` on 2000-01-01, and so does `getDate()` in `time` mode.
 
@@ -94,7 +96,7 @@ With `autoApply: true` a dial or digital time interaction commits, and fires `ch
 ```js
 d.getDate(); d.setDate(dateOrStringOrNull, { silent: true });
 d.getRange(); d.setRange(start, end);
-d.parse('24.12.2026');                                        // a Date in the field's format, or null; writes nothing
+d.parse('24.12.2026');                                        // a Date from submitFormat, format or ISO text, or null; writes nothing
 d.open(); d.close(); d.setOptions({ min: new Date() }); d.isDisabled(date); d.destroy();
 d.on('change' | 'open' | 'close' | 'select' | 'invalid', fn); // returns an unsubscribe function
 Date3.get(el);                                                // ESM; script tag: Date3.Date3.get(el)

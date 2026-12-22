@@ -257,3 +257,46 @@ describe('fix round 3', () => {
         expect(invalid).toHaveBeenLastCalledWith(expect.objectContaining({ text: '07.01.20' }));
     });
 });
+
+describe('final review', () => {
+    it('reads space-separated ISO datetimes such as a Laravel model date', () => {
+        const root = mount('<input value="2026-03-15 00:00:00"><input value="2026-03-15 10:30">');
+        const [a, b] = root.querySelectorAll('input');
+        const d = new Date3(a!);
+        const t = new Date3(b!, { mode: 'datetime' });
+        expect([d.display!.value, d.display!.validationMessage]).toEqual(['15.03.2026', '']);
+        expect([t.display!.value, t.display!.validationMessage]).toEqual(['15.03.2026 10:30', '']);
+        expect(d.input.value).toBe('2026-03-15 00:00:00');
+    });
+    it('does not read a time typed into a date field or a date into a time field', () => {
+        const root = mount('<input><input>');
+        const [a, b] = root.querySelectorAll('input');
+        const d = new Date3(a!);
+        const t = new Date3(b!, { mode: 'time' });
+        typeText(d.display!, '10:30'); blur(d.display!);
+        typeText(t.display!, '2026-03-15'); blur(t.display!);
+        expect([d.input.value, d.display!.validationMessage]).toEqual(['', MESSAGES.en.invalid]);
+        expect([t.input.value, t.display!.validationMessage]).toEqual(['', MESSAGES.en.invalid]);
+    });
+    it('takes min and max from a native input when the options set none', () => {
+        const root = mount('<input type="date" min="2026-01-10" max="2026-01-20"><input type="date" min="2026-01-10">');
+        const [a, b] = root.querySelectorAll('input');
+        const d = new Date3(a!, { native: 'always' });
+        const o = new Date3(b!, { native: 'always', min: '2026-01-01' });
+        d.setDate('2026-01-05');
+        expect(d.display!.validationMessage).toBe(MESSAGES.en.min.replace('{date}', '10.01.2026'));
+        d.setDate('2026-01-25');
+        expect(d.display!.validationMessage).toBe(MESSAGES.en.max.replace('{date}', '20.01.2026'));
+        o.setDate('2026-01-05');
+        expect(o.display!.validationMessage).toBe('');
+    });
+    it('parse() writes nothing and returns null for bad text', () => {
+        const el = mount('<input value="01.03.2026">').querySelector('input')!;
+        const d = new Date3(el, { submitFormat: 'YYYY-MM-DD' });
+        const change = vi.fn(); d.on('change', change);
+        expect(d.parse('nonsense')).toBeNull();
+        expect(d.parse('2026-03-15')?.getDate()).toBe(15);
+        expect(d.parse('15.03.2026')?.getMonth()).toBe(2);
+        expect([el.value, d.display!.value, change.mock.calls.length]).toEqual(['01.03.2026', '01.03.2026', 0]);
+    });
+});

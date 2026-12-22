@@ -82,6 +82,8 @@ export class Date3 {
         if (!options.mode) this.options.mode = NATIVE_MODE[input.type] ?? 'date';
         const type = input.getAttribute('type');
         this.nativeIso = NATIVE[input.type];
+        // The native limits are ISO; mount() hides the input, so the browser no longer applies them.
+        if (this.nativeIso) for (const k of ['min', 'max'] as const) this.options[k] ??= input.getAttribute(k) || undefined;
 
         const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
         const leaveNative = this.nativeIso && (this.options.native === 'never' || (this.options.native === 'auto' && coarse));
@@ -150,7 +152,7 @@ export class Date3 {
         this.commit(this.toDate(v), this.isRange ? this.end : null, !!opts.silent);
     }
 
-    /** Reads a Date or a string in the field's format without writing anything. */
+    /** Reads a Date, or a string in submitFormat, format or ISO, without writing anything; null when it does not parse. */
     parse(v: Date | string | null): Date | null {
         return this.toDate(v);
     }
@@ -501,13 +503,16 @@ export class Date3 {
         return v;
     }
 
-    /** Strings parse with submitFormat, then format, then ISO. Invalid input becomes null. */
+    /** Strings parse with submitFormat, then format, then ISO (also with a space for the T). Invalid input becomes null. */
     private toDate(v: Date | string | null | undefined): Date | null {
         if (v instanceof Date) return valid(v);
         if (!v) return null;
         // Native inputs and Laravel TIME columns may carry seconds and fractions; they are read, never written back.
         const text = v.replace(/(:\d{2})\.\d+$/, '$1');
-        const formats = [this.options.submitFormat, this.format, ISO.datetime, `${ISO.datetime}:ss`, ISO.date, ISO.time, `${ISO.time}:ss`];
+        // Date-only fallbacks would turn "10:30" in a date field into 01.01.2000; a time field skips date-only ones.
+        const only = this.kind === 'time' ? [ISO.time, `${ISO.time}:ss`] : [ISO.date];
+        const dt = ['T', ' '].flatMap((sep) => [ISO.datetime.replace('T', sep), `${ISO.datetime.replace('T', sep)}:ss`]);
+        const formats = [this.options.submitFormat, this.format, ...dt, ...only];
         for (const f of formats) {
             const d = f ? parseDate(text, f, this.locale) : null;
             if (d) return d;
