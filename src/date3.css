@@ -1,0 +1,151 @@
+/*
+ * @ozankurt/date3 base styles. Internal --d3-* tokens are fed by date3's own
+ * --date3-* overrides, then the host's --color-* tokens, then defaults.
+ */
+.date3__popup {
+    --d3-surface: var(--date3-surface, var(--color-surface, #fff));
+    --d3-surface-muted: var(--date3-surface-muted, var(--color-surface-muted, #f3f4f6));
+    --d3-content: var(--date3-content, var(--color-content, #1f2937));
+    --d3-muted: var(--date3-muted, var(--color-muted, #6b7280));
+    --d3-border: var(--date3-border, var(--color-border, #e5e7eb));
+    --d3-primary-500: var(--date3-primary, var(--color-primary-500, #2563eb));
+    --d3-on-primary: var(--date3-on-primary, var(--color-on-primary, #fff));
+    --d3-radius: var(--date3-radius, 0.5rem);
+}
+/* Dark fallbacks follow the page's declared color-scheme, not the OS setting. Host tokens still win. */
+@supports (color: light-dark(#000, #fff)) {
+    .date3__popup {
+        --d3-surface: var(--date3-surface, var(--color-surface, light-dark(#fff, #1f2937)));
+        --d3-surface-muted: var(--date3-surface-muted, var(--color-surface-muted, light-dark(#f3f4f6, #374151)));
+        --d3-content: var(--date3-content, var(--color-content, light-dark(#1f2937, #f3f4f6)));
+        --d3-muted: var(--date3-muted, var(--color-muted, light-dark(#6b7280, #9ca3af)));
+        --d3-border: var(--date3-border, var(--color-border, light-dark(#e5e7eb, #4b5563)));
+        --d3-primary-500: var(--date3-primary, var(--color-primary-500, light-dark(#2563eb, #60a5fa)));
+        --d3-on-primary: var(--date3-on-primary, var(--color-on-primary, light-dark(#fff, #111827)));
+    }
+}
+
+.date3__popup {
+    z-index: 1070; /* above Bootstrap modals (1055) */
+    box-sizing: border-box;
+    width: 18rem;
+    max-width: calc(100vw - 16px);
+    padding: 0.5rem;
+    border: 1px solid var(--d3-border);
+    border-radius: var(--d3-radius);
+    background: var(--d3-surface);
+    color: var(--d3-content);
+    box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+    font-size: 0.875rem;
+    line-height: 1.25;
+}
+.date3__popup button {
+    appearance: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: calc(var(--d3-radius) - 0.125rem);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+.date3__popup button:hover:not(:disabled) {
+    background: var(--d3-surface-muted);
+}
+.date3__popup button:focus-visible {
+    outline: 2px solid var(--d3-primary-500);
+    outline-offset: -2px;
+}
+
+.date3__header {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-bottom: 0.25rem;
+}
+.date3__prev,
+.date3__next {
+    width: 2rem;
+    height: 2rem;
+    font-size: 1.25rem !important;
+}
+.date3__title {
+    flex: 1;
+    height: 2rem;
+    font-weight: 600 !important;
+}
+
+.date3__grid {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+}
+.date3__grid td,
+.date3__grid th {
+    padding: 1px;
+    text-align: center;
+}
+.date3__weekday {
+    color: var(--d3-muted);
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+.date3__day {
+    width: 100%;
+    aspect-ratio: 1;
+}
+.date3__month,
+.date3__year {
+    width: 100%;
+    height: 3rem;
+}
+.date3__popup .is-outside {
+    color: var(--d3-muted);
+}
+.date3__popup .is-today {
+    box-shadow: inset 0 0 0 1px var(--d3-primary-500);
+}
+.date3__popup .is-in-range {
+    background: color-mix(in srgb, var(--d3-primary-500) 15%, transparent);
+}
+.date3__popup .is-selected,
+.date3__popup .is-range-start,
+.date3__popup .is-range-end,
+.date3__popup button.is-selected:hover {
+    background: var(--d3-primary-500);
+    color: var(--d3-on-primary);
+}
+.date3__popup .is-disabled {
+    color: var(--d3-muted);
+    opacity: 0.45;
+    cursor: not-allowed;
+    text-decoration: line-through;
+}
+
+.date3__footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-top: 0.25rem;
+    padding-top: 0.25rem;
+    border-top: 1px solid var(--d3-border);
+}
+.date3__footer button {
+    padding: 0.375rem 0.625rem;
+    color: var(--d3-primary-500);
+}
+
+/* Bottom sheet on narrow screens; !important beats the inline coordinates set for anchoring. */
+@media (max-width: 575.98px) {
+    .date3__popup {
+        position: fixed !important;
+        inset: auto 0 0 0 !important;
+        width: auto;
+        max-width: none;
+        padding: 0.75rem 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
+        border-width: 1px 0 0;
+        border-radius: var(--d3-radius) var(--d3-radius) 0 0;
+        font-size: 1rem;
+    }
+}

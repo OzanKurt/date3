@@ -1,0 +1,15 @@
+/*
+ * @ozankurt/date3 Bootstrap 4 preset. Bootstrap 4 has CSS variables only for its
+ * theme colors, so the other values are the BS4 defaults.
+ *   import '@ozankurt/date3/themes/bootstrap4';
+ */
+html .date3__popup {
+    --d3-surface: #fff;
+    --d3-surface-muted: #f8f9fa;
+    --d3-content: #212529;
+    --d3-muted: var(--secondary, #6c757d);
+    --d3-border: #ced4da;
+    --d3-primary-500: var(--primary, #007bff);
+    --d3-on-primary: #fff;
+    --d3-radius: 0.25rem;
+}

@@ -1,0 +1,23 @@
+/*
+ * @ozankurt/date3 Tailwind preset. Uses Tailwind v4 theme variables when present
+ * (--color-gray-*, --color-indigo-500), with v3-palette fallbacks, and follows the
+ * `dark` class on <html>.
+ *   import '@ozankurt/date3/themes/tailwind';
+ */
+html .date3__popup {
+    --d3-surface: #fff;
+    --d3-surface-muted: var(--color-gray-100, #f3f4f6);
+    --d3-content: var(--color-gray-900, #111827);
+    --d3-muted: var(--color-gray-500, #6b7280);
+    --d3-border: var(--color-gray-300, #d1d5db);
+    --d3-primary-500: var(--color-indigo-500, #6366f1);
+    --d3-on-primary: #fff;
+    --d3-radius: 0.5rem;
+}
+html.dark .date3__popup {
+    --d3-surface: var(--color-gray-900, #111827);
+    --d3-surface-muted: var(--color-gray-800, #1f2937);
+    --d3-content: var(--color-gray-100, #f3f4f6);
+    --d3-muted: var(--color-gray-400, #9ca3af);
+    --d3-border: var(--color-gray-700, #374151);
+}

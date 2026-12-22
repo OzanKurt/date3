@@ -1,0 +1,122 @@
+import type { Date3 } from '../core/Date3';
+import { startOfDay } from '../core/calendar';
+import type { PopupView } from '../types';
+import { placePopup, resolvePopupParent } from './position';
+import { button, el, views, type PopupContext, type View, type ViewName } from './views';
+import './days';
+import './months';
+
+const GAP = 4;
+let uid = 0;
+
+/** Builds the popup for an open instance; Date3 destroys it on close. */
+export function createPopup(inst: Date3): PopupView {
+    const display = inst.display!;
+    const m = inst.messages;
+    const root = el('div', 'date3__popup');
+    root.id = `date3-popup-${++uid}`;
+    root.setAttribute('role', 'dialog');
+    root.setAttribute('aria-modal', 'false');
+    const body = el('div', 'date3__body');
+    const footer = el('div', 'date3__footer');
+    const today = button('date3__today', m.today);
+    const clear = button('date3__clear', m.clear);
+    footer.append(today, clear);
+    root.append(body, footer);
+    resolvePopupParent(display, inst.options.appendTo).append(root);
+    display.setAttribute('aria-expanded', 'true');
+    display.setAttribute('aria-controls', root.id);
+
+    let view: View;
+    const ctx: PopupContext = {
+        inst,
+        state: { focus: startOfDay(inst.getDate() ?? new Date()) },
+        show(name: ViewName) {
+            view = views.get(name)!(ctx);
+            render();
+            focusActive();
+        },
+    };
+
+    function render(): void {
+        body.replaceChildren(view.render());
+        root.setAttribute('aria-labelledby', `${root.id}-title`);
+        body.querySelector('.date3__title')?.setAttribute('id', `${root.id}-title`);
+        placePopup(display, root, GAP);
+    }
+
+    function focusActive(): void {
+        // The active cell may be disabled (a disabled value or today); fall back to the first enabled one.
+        const target = body.querySelector<HTMLButtonElement>('.date3__grid [tabindex="0"]:not(:disabled)') ?? body.querySelector<HTMLButtonElement>('.date3__grid button:not(:disabled)');
+        target?.focus();
+    }
+
+    const on = (target: EventTarget, type: string, fn: (e: Event) => void, opts?: boolean) => inst.onOpen(target, type, fn, opts);
+    const inside = (node: EventTarget | null) => node instanceof Node && (root.contains(node) || display.contains(node));
+
+    on(root, 'click', (e) => {
+        const b = (e.target as Element).closest<HTMLButtonElement>('button');
+        if (!b || b.disabled) return;
+        if (b === clear) return inst.pick(null);
+        if (b === today) {
+            const now = startOfDay(new Date());
+            if (!inst.isDisabled(now)) return inst.pick(now);
+            ctx.state.focus = now;
+            return ctx.show('days');
+        }
+        const action = b.dataset.action;
+        const before = view;
+        view.click?.(b);
+        // A pick may have closed the popup, and a view switch has already rendered.
+        if (view !== before || !root.isConnected) return;
+        render();
+        // Keep focus on a header button that was just used to page.
+        if (action) body.querySelector<HTMLElement>(`[data-action="${action}"]`)?.focus();
+    });
+    on(root, 'keydown', (e) => {
+        const k = e as KeyboardEvent;
+        if (k.key === 'Escape') {
+            k.preventDefault();
+            return inst.dismiss(true);
+        }
+        const inGrid = (k.target as Element).closest('.date3__grid');
+        if (inGrid && view.key?.(k)) {
+            k.preventDefault();
+            render();
+            return focusActive();
+        }
+        // Buttons click on Enter and Space natively; doing it here keeps one path for every environment.
+        if ((k.key === 'Enter' || k.key === ' ') && k.target instanceof HTMLButtonElement) {
+            k.preventDefault();
+            k.target.click();
+        }
+    });
+    on(document, 'pointerdown', (e) => inside(e.target) || inst.dismiss(false), true);
+    // Tab out of the display or the popup; a null target (a re-rendered button, a click on nothing) is not leaving.
+    const leave = (e: Event) => {
+        const next = (e as FocusEvent).relatedTarget;
+        if (next && !inside(next)) inst.dismiss(false);
+    };
+    on(root, 'focusout', leave);
+    on(display, 'focusout', leave);
+    const reposition = () => placePopup(display, root, GAP);
+    on(window, 'resize', reposition);
+    on(window, 'scroll', reposition, true);
+    const modal = display.closest('.modal');
+    if (modal) on(modal, 'hide.bs.modal', () => inst.dismiss(false));
+
+    // Not ctx.show(): opening from a focused display leaves focus where the user types.
+    view = views.get(inst.options.mode === 'time' && views.has('time') ? 'time' : 'days')!(ctx);
+    render();
+
+    return {
+        root,
+        render,
+        focusActive,
+        destroy() {
+            root.remove();
+            display.setAttribute('aria-expanded', 'false');
+            display.removeAttribute('aria-controls');
+        },
+    };
+}

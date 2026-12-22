@@ -1,0 +1,123 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { Date3 } from '../src';
+import { click, key, make, mount } from './helpers';
+
+afterEach(() => {
+    document.body.innerHTML = '';
+});
+
+describe('popup', () => {
+    it('opens on focus and renders the selected month', () => {
+        const d = make({ value: '15.03.2026' });
+        d.display!.focus();
+        const pop = document.querySelector('.date3__popup')!;
+        expect(pop.getAttribute('role')).toBe('dialog');
+        expect(pop.getAttribute('aria-modal')).toBe('false');
+        expect(pop.querySelector('.date3__title')!.textContent).toContain('2026');
+        expect(pop.querySelector('[data-date="2026-03-15"]')!.classList.contains('is-selected')).toBe(true);
+        // Focus stays in the display so the user can type.
+        expect(document.activeElement).toBe(d.display);
+    });
+    it('opens with Alt+ArrowDown and moves focus into the grid', () => {
+        const d = make({ value: '15.03.2026' });
+        key(d.display!, 'ArrowDown', { altKey: true });
+        expect((document.activeElement as HTMLElement).dataset.date).toBe('2026-03-15');
+        expect(document.activeElement!.getAttribute('tabindex')).toBe('0');
+        expect(document.querySelectorAll('.date3__day[tabindex="0"]')).toHaveLength(1);
+    });
+    it('selects a day with the keyboard and closes', () => {
+        const d = make({ value: '15.03.2026' });
+        d.open();
+        key(document.activeElement as HTMLElement, 'ArrowRight');
+        key(document.activeElement as HTMLElement, 'Enter');
+        expect(d.input.value).toBe('16.03.2026');
+        expect(document.querySelector('.date3__popup')).toBeNull();
+        expect(document.activeElement).toBe(d.display);
+    });
+    it('selects a day with the mouse and emits select and change', () => {
+        const d = make({ value: '15.03.2026' });
+        const events: string[] = [];
+        d.on('select', () => events.push('select'));
+        d.on('change', () => events.push('change'));
+        d.open();
+        click('[data-date="2026-03-20"]');
+        expect(d.display!.value).toBe('20.03.2026');
+        expect(events).toEqual(['change', 'select']);
+    });
+    it('skips disabled days when moving focus', () => {
+        const d = make({ value: '14.03.2026', disabledDaysOfWeek: [0] }); // 15 March 2026 is a Sunday
+        d.open();
+        key(document.activeElement as HTMLElement, 'ArrowRight');
+        expect((document.activeElement as HTMLElement).dataset.date).toBe('2026-03-16');
+        const sunday = document.querySelector<HTMLButtonElement>('[data-date="2026-03-22"]')!;
+        expect(sunday.classList.contains('is-disabled')).toBe(true);
+        sunday.click();
+        expect(d.input.value).toBe('14.03.2026');
+    });
+    it('moves by week, to week start and end', () => {
+        const d = make({ value: '18.03.2026', weekStart: 1 }); // a Wednesday
+        d.open();
+        const at = () => (document.activeElement as HTMLElement).dataset.date;
+        key(document.activeElement as HTMLElement, 'ArrowDown');
+        expect(at()).toBe('2026-03-25');
+        key(document.activeElement as HTMLElement, 'Home');
+        expect(at()).toBe('2026-03-23');
+        key(document.activeElement as HTMLElement, 'End');
+        expect(at()).toBe('2026-03-29');
+        key(document.activeElement as HTMLElement, 'PageUp', { shiftKey: true });
+        expect(at()).toBe('2025-03-29');
+    });
+    it('pages months and years from the header and keyboard', () => {
+        const d = make({ value: '31.01.2026' });
+        d.open();
+        key(document.activeElement as HTMLElement, 'PageDown');
+        expect((document.activeElement as HTMLElement).dataset.date).toBe('2026-02-28');
+        click('.date3__next');
+        expect(document.querySelector('[data-date="2026-03-15"]')!.classList.contains('is-outside')).toBe(false);
+        (document.querySelector('.date3__title') as HTMLButtonElement).click();
+        expect(document.querySelector('.date3__months')).not.toBeNull();
+        click('.date3__title');
+        expect(document.querySelector('.date3__years')).not.toBeNull();
+        click('[data-year="2020"]');
+        click('[data-month="5"]');
+        expect(document.querySelector('.date3__days [data-date="2020-06-15"]')).not.toBeNull();
+    });
+    it('closes on Escape and outside click and removes its listeners', () => {
+        const d = make();
+        d.open(); key(document.activeElement as HTMLElement, 'Escape');
+        expect(document.querySelector('.date3__popup')).toBeNull();
+        expect(document.activeElement).toBe(d.display);
+        d.open(); document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        expect(document.querySelector('.date3__popup')).toBeNull();
+        expect((d as unknown as { openCleanups: unknown[] }).openCleanups).toHaveLength(0);
+    });
+    it('closes when focus tabs out', () => {
+        const root = mount('<input id="a"><input id="b">');
+        const d = new Date3(root.querySelector('#a')!);
+        d.display!.focus();
+        root.querySelector<HTMLInputElement>('#b')!.focus();
+        expect(document.querySelector('.date3__popup')).toBeNull();
+    });
+    it('opens inside a focus-trapped modal', () => {
+        const root = mount('<div class="modal show"><div class="modal-content"><input></div></div>');
+        const d = new Date3(root.querySelector('input')!);
+        d.open();
+        expect(document.querySelector('.date3__popup')!.parentElement).toBe(root.querySelector('.modal-content'));
+        // mount() returns the .modal itself here, so closest() rather than querySelector().
+        root.closest('.modal')!.dispatchEvent(new Event('hide.bs.modal', { bubbles: true }));
+        expect(document.querySelector('.date3__popup')).toBeNull();
+    });
+    it('uses Today and Clear', () => {
+        const d = make({ value: '15.03.2026' });
+        d.open(); (document.querySelector('.date3__clear') as HTMLButtonElement).click();
+        expect(d.input.value).toBe('');
+        d.open(); click('.date3__today');
+        expect(d.getDate()!.toDateString()).toBe(new Date().toDateString());
+    });
+    it('removes the popup on destroy', () => {
+        const d = make();
+        d.open();
+        d.destroy();
+        expect(document.querySelector('.date3__popup')).toBeNull();
+    });
+});

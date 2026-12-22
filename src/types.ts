@@ -51,5 +51,10 @@ export type Date3Detail = { date: Date | null; range: [Date | null, Date | null]
 
 /** The popup rendered by the view layer while the picker is open. */
 export interface PopupView {
+    root: HTMLElement;
+    /** Rebuilds the current view from the instance's state. */
+    render(): void;
+    /** Moves focus to the active cell of the current view. */
+    focusActive(): void;
     destroy(): void;
 }

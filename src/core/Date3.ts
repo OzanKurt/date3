@@ -2,6 +2,7 @@ import { ISO, formatDate, parseDate } from './format';
 import { compareDay, sameDay } from './calendar';
 import { messages, type Messages } from '../i18n';
 import type { Date3Detail, Date3Event, Date3Options, PopupView } from '../types';
+import { createPopup } from '../render/popup';
 
 export const DEFAULTS: Date3Options = {
     mode: 'date',
@@ -39,6 +40,8 @@ export class Date3 {
     private start: Date | null = null;
     private end: Date | null = null;
     private writing = false;
+    /** Set while close returns focus to the display, so that focus does not reopen the popup. */
+    private refocusing = false;
     /** Display text last rendered or processed, so a blur after Enter does not parse twice. */
     private shown = '';
     /** ISO format of the native type the input had, or undefined for a text input. */
@@ -107,9 +110,7 @@ export class Date3 {
     }
 
     open(): void {
-        if (this.isOpen) return;
-        this.isOpen = true;
-        this.emit('open', this.detail());
+        this.show(true);
     }
 
     close(): void {
@@ -136,6 +137,37 @@ export class Date3 {
         const set = this.handlers.get(event) ?? new Set();
         this.handlers.set(event, set.add(fn));
         return () => set.delete(fn);
+    }
+
+    /** @internal Commits a day picked in the popup through the same path as setDate; null clears. */
+    pick(d: Date | null): void {
+        if (d && this.isDisabled(d)) return;
+        const v = d && new Date(d);
+        // Picking a day keeps the time of day already chosen.
+        if (v && this.start && this.kind !== 'date') v.setHours(this.start.getHours(), this.start.getMinutes(), this.start.getSeconds(), 0);
+        this.commit(v, v && this.isRange ? this.end : null, false);
+        this.emit('select', this.detail());
+        if (!v || (this.options.mode === 'date' && this.options.autoApply)) return this.dismiss(true);
+        this.view?.render();
+        this.view?.focusActive();
+    }
+
+    /** @internal Closes the popup; refocus returns focus to the display without reopening it. */
+    dismiss(refocus: boolean): void {
+        this.close();
+        if (!refocus || !this.display) return;
+        this.refocusing = true;
+        try {
+            this.display.focus();
+        } finally {
+            this.refocusing = false;
+        }
+    }
+
+    /** @internal Adds a listener that close() removes. */
+    onOpen(target: EventTarget, type: string, fn: (e: Event) => void, capture = false): void {
+        target.addEventListener(type, fn, capture);
+        this.openCleanups.push(() => target.removeEventListener(type, fn, capture));
     }
 
     /** True when a day cannot be picked: outside min/max, a disabled weekday or a disabled date. */
@@ -184,11 +216,13 @@ export class Date3 {
         return this.options.submitFormat ?? this.nativeIso ?? this.format;
     }
 
-    private get locale(): string {
+    /** @internal */
+    get locale(): string {
         return this.options.locale ?? (document.documentElement.lang || navigator.language || 'en');
     }
 
-    private get messages(): Messages {
+    /** @internal */
+    get messages(): Messages {
         return { ...messages(this.locale), ...this.options.messages };
     }
 
@@ -197,12 +231,27 @@ export class Date3 {
         return typeof e === 'string' ? document.querySelector<HTMLInputElement>(e) : (e ?? null);
     }
 
+    /** Opens the popup; focusGrid moves focus into the calendar, otherwise it stays in the display. */
+    private show(focusGrid: boolean): void {
+        if (this.isOpen) {
+            if (focusGrid) this.view?.focusActive();
+            return;
+        }
+        if (this.display?.disabled) return;
+        this.isOpen = true;
+        if (this.display) this.view = createPopup(this);
+        this.emit('open', this.detail());
+        if (focusGrid) this.view?.focusActive();
+    }
+
     private mount(type: string | null): HTMLInputElement {
         const input = this.input;
         const display = document.createElement('input');
         display.type = 'text';
         display.className = `date3__display ${input.className}`.trim();
         display.autocomplete = 'off';
+        display.setAttribute('aria-haspopup', 'dialog');
+        display.setAttribute('aria-expanded', 'false');
         if (input.placeholder) display.placeholder = input.placeholder;
         if (this.options.mode === 'time' && this.options.timeUi === 'dial') display.inputMode = 'none';
         const mirror = () => {
@@ -234,7 +283,15 @@ export class Date3 {
         observer.observe(input, { attributes: true, attributeFilter: ['disabled', 'readonly', 'required'] });
 
         this.listen(display, 'blur', () => display.value !== this.shown && this.typed());
-        this.listen(display, 'keydown', (e: KeyboardEvent) => e.key === 'Enter' && this.typed());
+        this.listen(display, 'keydown', (e: KeyboardEvent) => {
+            if (e.key === 'Enter') this.typed();
+            else if (e.key === 'ArrowDown' && e.altKey) {
+                e.preventDefault();
+                this.show(true);
+            } else if (e.key === 'Escape' && this.isOpen) this.close();
+        });
+        this.listen(display, 'focus', () => this.refocusing || this.show(false));
+        this.listen(display, 'click', () => this.show(false));
 
         this.cleanups.push(() => {
             observer.disconnect();
