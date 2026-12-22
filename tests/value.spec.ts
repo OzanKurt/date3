@@ -137,3 +137,32 @@ describe('fix round 1', () => {
         expect([b.getDate()?.getDate(), b.getDate()?.getMinutes(), b.display!.value]).toEqual([15, 30, '15.03.2026 10:30']);
     });
 });
+
+describe('fix round 2', () => {
+    it('restores the server value on form reset', async () => {
+        const form = mount('<form><input name="d" value="01.02.2026"></form>') as HTMLFormElement;
+        const el = form.querySelector('input')!;
+        const d = new Date3(el);
+        d.setDate(new Date(2026, 4, 6));
+        form.reset();
+        await new Promise((r) => setTimeout(r));
+        expect([el.value, d.display!.value, d.getDate()?.getMonth()]).toEqual(['01.02.2026', '01.02.2026', 1]);
+        d.destroy();
+        expect([el.defaultValue, el.value]).toEqual(['01.02.2026', '01.02.2026']);
+    });
+    it('accepts pending typed text once setOptions loosens min', () => {
+        const el = mount('<input>').querySelector('input')!;
+        const d = new Date3(el, { min: '2026-01-10' });
+        typeText(d.display!, '05.01.2026'); blur(d.display!);
+        expect(d.display!.validationMessage).not.toBe('');
+        d.setOptions({ min: '2026-01-01' });
+        expect([el.value, d.display!.validationMessage, d.getDate()?.getDate()]).toEqual(['05.01.2026', '', 5]);
+    });
+    it('reads a pending server value once setOptions changes the format', () => {
+        const el = mount('<input value="05-01-2026">').querySelector('input')!;
+        const d = new Date3(el);
+        expect(d.display!.validationMessage).toBe(MESSAGES.en.invalid);
+        d.setOptions({ format: 'DD-MM-YYYY' });
+        expect([el.value, d.display!.value, d.display!.validationMessage]).toEqual(['05-01-2026', '05-01-2026', '']);
+    });
+});

@@ -44,7 +44,7 @@ export class Date3 {
     /** ISO format of the native type the input had, or undefined for a text input. */
     private nativeIso: string | undefined;
     /** Text that failed to parse or validate (typed or from outside) and its message; kept until a real value replaces it. */
-    private pending: { text: string; error: string } | null = null;
+    private pending: { text: string; error: string; typed: boolean } | null = null;
     /** Constraints parsed once per options change, since the calendar checks every visible day. */
     private min: Date | null = null;
     private max: Date | null = null;
@@ -68,6 +68,17 @@ export class Date3 {
             this.listen(target, 'input', sync);
             this.listen(target, 'change', sync);
         }
+        // A hidden input's value is its value attribute, so the form's own reset cannot bring the server value back.
+        const initial = input.defaultValue;
+        this.listen(document, 'reset', (e) => {
+            if (e.target !== input.form) return;
+            // After the browser's reset has cleared the display and the end input.
+            setTimeout(() => {
+                if (instances.get(input) !== this) return;
+                if (this.display) input.value = initial;
+                this.sync(false);
+            });
+        });
         this.parseConstraints();
         this.sync(true);
     }
@@ -107,7 +118,8 @@ export class Date3 {
         Object.assign(this.options, p);
         this.parseConstraints();
         // Pending text is not a value: rewriting would replace the server value or the typed text with the last valid one.
-        if (this.pending) return this.setValidity(this.validity());
+        // New formats, locale or constraints may now accept it; a failure again leaves both inputs alone.
+        if (this.pending) return this.pending.typed ? this.typed() : this.sync(false);
         // Rewrites the stored value when a format changed; never announces it as a user change.
         this.commit(this.start, this.end, true);
     }
@@ -193,6 +205,7 @@ export class Date3 {
         mirror();
 
         const id = input.id;
+        const initial = input.defaultValue;
         const hidden = input.hidden;
         const ariaHidden = input.getAttribute('aria-hidden');
         if (id) {
@@ -219,6 +232,7 @@ export class Date3 {
         this.cleanups.push(() => {
             observer.disconnect();
             display.remove();
+            const value = input.value;
             if (type === null) input.removeAttribute('type');
             else input.setAttribute('type', type);
             delete input.dataset.date3Type;
@@ -226,6 +240,9 @@ export class Date3 {
             if (ariaHidden === null) input.removeAttribute('aria-hidden');
             else input.setAttribute('aria-hidden', ariaHidden);
             if (id) input.id = id;
+            // Writes to the hidden type went into the value attribute; give the form its reset default back.
+            input.defaultValue = initial;
+            input.value = value;
         });
         return display;
     }
@@ -306,7 +323,7 @@ export class Date3 {
         const failed = parts.some((p, i) => p.trim() && !dates[i]) || (this.isRange && !endInput && !!raw && parts.length !== 2);
         this.start = failed ? null : (dates[0] ?? null);
         this.end = failed || !this.isRange ? null : (dates[1] ?? null);
-        this.pending = failed ? { text: raw, error: this.messages.invalid } : null;
+        this.pending = failed ? { text: raw, error: this.messages.invalid, typed: false } : null;
         this.render(failed ? raw : undefined);
         this.setValidity(this.validity());
         if (!silent && `${this.start?.getTime()}|${this.end?.getTime()}` !== before) this.emit('change', this.detail());
@@ -330,7 +347,7 @@ export class Date3 {
         if (dates.some((d) => !d) || (this.isRange && parts.length !== 2)) error = this.messages.invalid;
         else error = this.check(dates[0]!, dates[1] ?? null);
         if (error) {
-            this.pending = { text: display.value, error };
+            this.pending = { text: display.value, error, typed: true };
             this.setValidity(error);
             this.emit('invalid', this.detail(display.value));
             return;
