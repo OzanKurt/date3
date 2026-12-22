@@ -175,9 +175,11 @@ export class Date3 {
 
     setOptions(p: Partial<Date3Options>): void {
         // A pick under way survives a re-render that passes new options (an inline closure), unless the mode changes its shape.
-        const draft = p.mode === undefined || p.mode === this.options.mode ? this.draft : null;
+        let draft = p.mode === undefined || p.mode === this.options.mode ? this.draft : null;
         Object.assign(this.options, p);
         this.parseConstraints();
+        // ...and only while the new constraints still allow it (a half range is checked by its anchor).
+        if (draft && this.check(draft[0], draft[1])) draft = null;
         // Pending text is not a value: rewriting would replace the server value or the typed text with the last valid one.
         // New formats, locale or constraints may now accept it; a failure again leaves both inputs alone.
         // Quiet: only a typed value that now becomes valid is announced.

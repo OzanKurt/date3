@@ -171,6 +171,32 @@ describe('range', () => {
         click('.date3__apply');
         expect(d.input.value).toBe('10.03.2026 - 12.03.2026');
     });
+    it('drops a pick waiting for Apply that setOptions disables', () => {
+        const d = make({ mode: 'range', autoApply: false, value: '01.03.2026 - 02.03.2026' });
+        d.open();
+        click('[data-date="2026-03-10"]'); click('[data-date="2026-03-12"]');
+        d.setOptions({ disabledDates: (x: Date) => x.getDate() === 10 });
+        click('.date3__apply');
+        expect(d.input.value).toBe('01.03.2026 - 02.03.2026');
+    });
+    it('drops a range anchor that setOptions disables', () => {
+        const d = make({ mode: 'range' });
+        d.open();
+        click('[data-date="2026-03-10"]');
+        d.setOptions({ disabledDates: (x: Date) => x.getDate() === 10 });
+        click('[data-date="2026-03-12"]');
+        expect(d.input.value).toBe('');
+        click('[data-date="2026-03-14"]');
+        expect(d.input.value).toBe('12.03.2026 - 14.03.2026');
+    });
+    it('keeps a datetime pick waiting for Apply through a harmless setOptions', () => {
+        const d = make({ mode: 'datetime', autoApply: false, value: '15.03.2026 10:00' });
+        d.open(); click('[data-date="2026-03-16"]'); click('.date3__col-hours [data-value="14"]');
+        d.setOptions({ disabledDates: () => false });
+        expect(d.input.value).toBe('15.03.2026 10:00');
+        click('.date3__apply');
+        expect(d.input.value).toBe('16.03.2026 14:00');
+    });
     it('drops a started pick when setOptions changes the mode', () => {
         const d = make({ mode: 'range' });
         d.open();
