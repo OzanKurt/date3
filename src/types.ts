@@ -47,6 +47,8 @@ export interface Date3Options {
     drops?: 'up' | 'down' | 'auto';
     /** @internal Compat: picks leave the input's text to the page, which also owns its validity. */
     manual?: boolean;
+    /** @internal Compat: a minute picked on the dial closes the popup. */
+    autoclose?: boolean;
     /** @internal Compat: called after the user applies a value in the popup, once it has closed. */
     onApply?: (preset?: string) => void;
     /** Overrides for UI strings. */

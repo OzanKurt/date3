@@ -1,5 +1,6 @@
 // Helpers shared by the compat layers: jQuery plugin registration, old value shapes and old events.
 import { Date3 } from '../core/Date3';
+import type { Date3Options } from '../types';
 import { compatMode, dateObject, momentFormat, plainFooter, toDate, type MomentLike } from './dates';
 
 export { compatMode, dateObject, momentFormat, plainFooter, toDate, type MomentLike };
@@ -73,4 +74,63 @@ export function trigger(el: HTMLElement, type: string, extra: Record<string, unk
         return;
     }
     el.dispatchEvent(Object.assign(new CustomEvent(type, { bubbles: true, detail: extra }), extra));
+}
+
+export interface Binding {
+    inst: Date3;
+    /** Where the old plugin's events fire: the field, so they bubble to a wrapper; a proxy's target gets them itself. */
+    host: HTMLElement;
+    destroy(): void;
+}
+
+/** The fields a time plugin is bound to, found again through the target, the input or the display. */
+export function bindings() {
+    const map = new WeakMap<Element, Binding>();
+    return {
+        /** A binding destroyed or re-initialised behind our back is dropped. */
+        find(el: Element): Binding | undefined {
+            const found = map.get(el);
+            if (found && Date3.get(found.inst.input) === found.inst) return found;
+            found?.destroy();
+            return undefined;
+        },
+        bind(target: Element, options: (input: HTMLInputElement, anchor: HTMLElement) => Partial<Date3Options>): Binding {
+            const { input, anchor, proxy } = resolveTarget(target);
+            const inst = new Date3(input, options(input, anchor));
+            const { display } = inst;
+            if (proxy && display) display.tabIndex = -1;
+            // The old pickers have no Today, Now or Clear buttons.
+            inst.on('open', () => plainFooter(document.getElementById(display?.getAttribute('aria-controls') ?? '')));
+            const unclick = openOnClick(anchor, inst);
+            const keys = [target, input, display].filter((el): el is HTMLElement => !!el);
+            const binding: Binding = {
+                inst,
+                host: anchor.contains(input) ? input : anchor,
+                destroy() {
+                    unclick();
+                    inst.destroy();
+                    keys.forEach((el) => map.delete(el));
+                    if (proxy) input.remove();
+                },
+            };
+            keys.forEach((el) => map.set(el, binding));
+            return binding;
+        },
+    };
+}
+
+/** The current time on the minute step; a time alone sits on 2000-01-01 like every other one. */
+export function now(inst: Date3): Date {
+    const d = new Date();
+    if (inst.options.mode === 'time') d.setFullYear(2000, 0, 1);
+    d.setMinutes(d.getMinutes() - (d.getMinutes() % inst.options.minuteStep), 0, 0);
+    return d;
+}
+
+/** Puts a starting value into an empty field whose popup has just opened. */
+export function prefill(inst: Date3, value: Date | string): void {
+    if (inst.input.value || (value instanceof Date && inst.isDisabled(value))) return;
+    inst.setDate(value);
+    // The open popup still shows the empty value.
+    inst.setOptions({});
 }

@@ -115,7 +115,7 @@ timeUis.dial = (inst, end) => {
         turned = null;
         stage = 'minutes';
         // pickTime has re-rendered the popup, this view included.
-        inst.pickTime(t, end, close && !hours);
+        inst.pickTime(t, end, !hours && (close || !!inst.options.autoclose));
         if (root.isConnected) face()?.focus();
     }
 

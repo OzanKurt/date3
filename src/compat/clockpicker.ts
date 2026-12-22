@@ -1,0 +1,78 @@
+/**
+ * clockpicker compat: `$('#c').clockpicker({ autoclose: true })` and `clockpicker(el, ...)`.
+ *
+ * A dial that posts `HH:mm`, or `hh:mmA` with `twelvehour`; the field gets a native `change` from the core.
+ */
+import type { Date3Options } from '../types';
+import { bindings, now, prefill, registerPlugin, type JQueryCollection } from './shared';
+
+export { install } from './shared';
+
+export interface ClockpickerOptions {
+    donetext?: string;
+    autoclose?: boolean;
+    twelvehour?: boolean;
+    /** `'now'` or `'HH:mm'`, filled into an empty field when the picker opens. */
+    default?: string;
+    placement?: 'top' | 'bottom' | 'left' | 'right';
+    align?: 'top' | 'bottom' | 'left' | 'right';
+}
+
+const fields = bindings();
+
+/** Data attributes arrive as strings. */
+const on = (v: unknown) => String(v) === 'true';
+
+function create(target: Element, call: ClockpickerOptions) {
+    let start: string | undefined;
+    const binding = fields.bind(target, (_, anchor) => {
+        // The old plugin reads the target's data attributes; the call beats them.
+        const o: ClockpickerOptions = { ...plugin.defaults, ...anchor.dataset, ...call };
+        start = o.default;
+        const autoclose = on(o.autoclose);
+        const options: Partial<Date3Options> = {
+            mode: 'time',
+            timeUi: 'dial',
+            format: on(o.twelvehour) ? 'hh:mmA' : 'HH:mm',
+            // The Done button of the old plugin, when the page names it.
+            autoApply: autoclose || !o.donetext,
+            autoclose,
+            // `left` and `right` of the field have no counterpart; the popup then picks its own side.
+            drops: o.placement === 'top' ? 'up' : o.placement === 'bottom' ? 'down' : undefined,
+            opens: o.align === 'right' ? 'left' : undefined,
+        };
+        if (o.donetext) options.messages = { apply: o.donetext };
+        return options;
+    });
+    const { inst } = binding;
+    inst.on('open', () => start && prefill(inst, start === 'now' ? now(inst) : start));
+    return binding;
+}
+
+function run(els: Element[], arg?: ClockpickerOptions | string): void {
+    for (const el of els) {
+        const found = fields.find(el);
+        // As in the old plugin, a second call keeps the picker and a method on a fresh element does nothing.
+        if (typeof arg !== 'string') {
+            if (!found) create(el, arg ?? {});
+        } else if (arg === 'show') found?.inst.open();
+        else if (arg === 'hide') found?.inst.close();
+        else if (arg === 'remove') found?.destroy();
+        else throw new Error(`date3: unknown clockpicker method "${arg}".`);
+    }
+}
+
+/** The plugin without jQuery: same arguments, after the target. */
+export function clockpicker(target: string | Element | ArrayLike<Element>, arg?: ClockpickerOptions | 'show' | 'hide' | 'remove'): void {
+    const els = typeof target === 'string' ? document.querySelectorAll(target) : target instanceof Element ? [target] : target;
+    run(Array.from(els), arg);
+}
+
+const plugin = Object.assign(
+    function (this: JQueryCollection, ...[arg]: unknown[]) {
+        run(Array.from(this), arg as ClockpickerOptions | string | undefined);
+        return this;
+    },
+    { defaults: {} as ClockpickerOptions },
+);
+registerPlugin('clockpicker', plugin);
