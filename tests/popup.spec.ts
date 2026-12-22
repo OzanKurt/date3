@@ -148,17 +148,34 @@ describe('popup', () => {
         expect(document.querySelector('.date3__popup')).toBeNull();
         expect(seen).toEqual([]);
     });
-    it('closes on Tab from inside the popup and returns focus to the display', () => {
+    it('tabs through the popup controls and closes past either end', () => {
         const d = make({ value: '15.03.2026' });
+        const active = () => document.activeElement as HTMLElement;
         d.open();
-        key(document.activeElement as HTMLElement, 'Tab');
+        key(active(), 'Tab');
+        expect(active().classList.contains('date3__today')).toBe(true);
+        key(active(), 'Tab');
+        expect(active().classList.contains('date3__clear')).toBe(true);
+        key(active(), 'Tab', { shiftKey: true });
+        key(active(), 'Tab', { shiftKey: true });
+        expect(active().dataset.date).toBe('2026-03-15');
+        key(active(), 'Tab', { shiftKey: true });
+        expect(active().classList.contains('date3__next')).toBe(true);
+        // Past the last control: closes, focus goes back to the display.
+        click('.date3__clear');
+        d.open();
+        (document.querySelector('.date3__clear') as HTMLElement).focus();
+        key(active(), 'Tab');
         expect(document.querySelector('.date3__popup')).toBeNull();
-        expect(document.activeElement).toBe(d.display);
+        expect(active()).toBe(d.display);
+        // Before the first control: closes and stops on the display.
         d.open();
+        (document.querySelector('.date3__prev') as HTMLElement).focus();
         const e = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true });
-        document.activeElement!.dispatchEvent(e);
+        active().dispatchEvent(e);
         expect(e.defaultPrevented).toBe(true);
-        expect(document.activeElement).toBe(d.display);
+        expect(document.querySelector('.date3__popup')).toBeNull();
+        expect(active()).toBe(d.display);
     });
     it('does not open on a read-only field', () => {
         const root = mount('<input readonly value="15.03.2026">');
@@ -174,6 +191,8 @@ describe('popup', () => {
         expect(document.querySelector('[data-date="2026-03-18"]')!.classList.contains('is-disabled')).toBe(false);
         d.setOptions({ min: '20.03.2026' });
         expect(document.querySelector('[data-date="2026-03-18"]')!.classList.contains('is-disabled')).toBe(true);
+        // Focus was in the grid: it stays in the popup, on an enabled cell.
+        expect((document.activeElement as HTMLElement).dataset.date).toBe('2026-03-20');
     });
     it('moves keyboard state to the fallback cell when the active day is disabled', () => {
         const d = make({ value: '15.03.2026', disabledDaysOfWeek: [0], weekStart: 0 }); // the grid starts on Sunday 1 March

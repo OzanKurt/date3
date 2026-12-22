@@ -94,10 +94,15 @@ export function createPopup(inst: Date3): PopupView {
             return inst.dismiss(true);
         }
         if (k.key === 'Tab') {
-            // The popup sits at the end of its portal parent, so Tab would leave from there. Return to the
-            // display: forward Tab then continues to the field after it; Shift+Tab stops on the display.
-            if (k.shiftKey) k.preventDefault();
-            return inst.dismiss(true);
+            // Tab cycles through the popup's own controls in DOM order (header, active cell, footer). Leaving
+            // past either end returns to the display, since the portaled popup's DOM position is elsewhere:
+            // forward Tab is not prevented, so it continues from the display to the next field.
+            const list = [...root.querySelectorAll<HTMLButtonElement>('button:not(:disabled):not([tabindex="-1"])')];
+            const next = list.indexOf(k.target as HTMLButtonElement) + (k.shiftKey ? -1 : 1);
+            if (next >= list.length) return inst.dismiss(true);
+            k.preventDefault();
+            if (next < 0) return inst.dismiss(true);
+            return list[next]!.focus();
         }
         const inGrid = (k.target as Element).closest('.date3__grid');
         if (inGrid && view.key?.(k)) {

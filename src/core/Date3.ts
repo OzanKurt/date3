@@ -136,7 +136,9 @@ export class Date3 {
             this.commit(this.start, this.end, true);
         }
         // New constraints, locale or week start change what the open popup shows.
+        const focused = !!this.view?.root.contains(document.activeElement);
         this.view?.render();
+        if (focused) this.view?.focusActive();
     }
 
     on(event: Date3Event, fn: (detail: Date3Detail) => void): () => void {
