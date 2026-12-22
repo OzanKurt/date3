@@ -27,7 +27,7 @@ export interface DaterangepickerOptions {
     opens?: 'left' | 'right' | 'center';
     drops?: 'up' | 'down' | 'auto';
     parentEl?: string | HTMLElement | ArrayLike<HTMLElement>;
-    locale?: { format?: string; separator?: string; applyLabel?: string; cancelLabel?: string };
+    locale?: { format?: string; separator?: string; applyLabel?: string; cancelLabel?: string; customRangeLabel?: string };
 }
 
 export type DaterangepickerCallback = (start: MomentLike, end: MomentLike, label?: string) => void;
@@ -44,15 +44,15 @@ export interface Daterangepicker {
     remove(): void;
 }
 
-const pickers = new WeakMap<Element, { picker: Daterangepicker; input: HTMLInputElement }>();
+const pickers = new WeakMap<Element, Daterangepicker>();
 
 /** Strings are left to the core, which reads them in the field's format. */
 const value = (v: unknown): Date | string | undefined => (typeof v === 'string' ? v || undefined : (toDate(v) ?? undefined));
 
 function create(target: Element, call: DaterangepickerOptions, callback?: DaterangepickerCallback, $el?: any): Daterangepicker {
-    pickers.get(target)?.picker.remove();
+    pickers.get(target)?.remove();
     const { input, anchor, proxy } = resolveTarget(target);
-    const defaults = plugin.defaults;
+    const defaults = plugin.defaultOptions;
     const o = { ...defaults, ...call };
     const l = { ...defaults.locale, ...call.locale };
     const single = !!o.singleDatePicker;
@@ -62,9 +62,13 @@ function create(target: Element, call: DaterangepickerOptions, callback?: Datera
     const messages: Date3Options['messages'] = {};
     if (l.applyLabel) messages.apply = l.applyLabel;
     if (l.cancelLabel) messages.cancel = l.cancelLabel;
+    if (l.customRangeLabel) messages.customRange = l.customRangeLabel;
 
     let start = new Date();
     let end = new Date();
+    /** The range as it was when the popup opened; the callback only reports a change. */
+    let opened = '';
+    const range = () => `${picker.startDate.valueOf()} ${picker.endDate.valueOf()}`;
     const host = anchor.contains(input) ? input : anchor;
     const fire = (name: string) => trigger(host, `${name}.daterangepicker`, { picker }, [picker]);
     const object = (d: Date, ...time: [number, number, number, number]) => {
@@ -89,8 +93,11 @@ function create(target: Element, call: DaterangepickerOptions, callback?: Datera
         opens: o.opens,
         drops: o.drops,
         messages,
-        onApply(label) {
-            callback?.(picker.startDate, picker.endDate, label);
+        onApply(preset) {
+            if (preset !== undefined || range() !== opened) {
+                const label = preset ?? (o.ranges ? (l.customRangeLabel ?? 'Custom Range') : undefined);
+                callback?.(picker.startDate, picker.endDate, label);
+            }
             fire('apply');
         },
     };
@@ -105,9 +112,10 @@ function create(target: Element, call: DaterangepickerOptions, callback?: Datera
 
     const inst = new Date3(input, options);
     const display = inst.display;
-    if (proxy && display) display.tabIndex = -1;
+    // A proxy is a text input, so it always gets a display.
+    if (proxy) display!.tabIndex = -1;
     // The original is hidden now; page code that focuses it means the visible field.
-    if (display) input.focus = (f) => display.focus(f);
+    if (display) input.focus = () => display.focus();
 
     /** Keeps the last dates, which the old picker did not lose when the page cleared the input. */
     const remember = () => {
@@ -120,19 +128,27 @@ function create(target: Element, call: DaterangepickerOptions, callback?: Datera
         else inst.setRange(start, end, { silent: true });
     };
 
+    /** Reads a date with the core's parser; write() then puts the input right (in manual mode it never changed). */
+    const read = (v?: Date | string) => (v === undefined ? null : (inst.setDate(v, { silent: true }), inst.getDate()));
+    const set = (d: DateInput, last?: boolean) => {
+        const v = value(d);
+        if (v === undefined) return;
+        if (last) end = read(v) ?? end;
+        else start = read(v) ?? start;
+        if (single) start = end = last ? end : start;
+        else if (end < start) end = new Date(start);
+        write();
+    };
+
     // Options beat the input's own value, which the core has already read.
     const [from, to] = [value(o.startDate), value(o.endDate)];
     remember();
-    const unread = !!input.value && !inst.getDate();
-    if (from !== undefined || to !== undefined) {
-        // The setter is the core's parser; write() below puts the input right (in manual mode it never changed).
-        const parse = (v: Date | string) => (inst.setDate(v, { silent: true }), inst.getDate());
-        if (from !== undefined) start = parse(from) ?? start;
-        if (to !== undefined) end = parse(to) ?? end;
-    }
+    const unread = !!input.value && !inst.getDate() && !from && !to;
+    start = read(from) ?? start;
+    end = read(to) ?? end;
     if (single || end < start) end = new Date(start);
     // Text the core could not read is the page's data: leave it unless the options replace it.
-    if (!unread || from !== undefined || to !== undefined) write();
+    if (!unread) write();
 
     inst.on('change', remember);
     inst.on('close', () => {
@@ -143,17 +159,16 @@ function create(target: Element, call: DaterangepickerOptions, callback?: Datera
     inst.on('open', () => {
         const root = popup();
         // The old plugin has no Today or Clear button.
-        root?.querySelectorAll('.date3__today, .date3__clear').forEach((b) => b.remove());
-        const footer = root?.querySelector('.date3__footer');
-        if (footer && !footer.children.length) footer.remove();
+        root?.querySelectorAll('.date3__today,.date3__clear').forEach((b) => b.remove());
+        root?.querySelector('.date3__footer:empty')?.remove();
         // On the button itself, so it runs before the popup's own handler closes.
-        root?.querySelector('.date3__cancel')?.addEventListener('click', () => fire('cancel'));
+        const cancel = root?.querySelector('.date3__cancel');
+        if (cancel) inst.onOpen(cancel, 'click', () => fire('cancel'));
+        opened = range();
         fire('show');
     });
     const unclick = openOnClick(anchor, inst);
 
-    const element = $el ?? target;
-    const $ = $el?.constructor;
     const picker: Daterangepicker = {
         get startDate() {
             return object(start, 0, 0, 0, 0);
@@ -161,28 +176,13 @@ function create(target: Element, call: DaterangepickerOptions, callback?: Datera
         get endDate() {
             return object(end, 23, 59, 59, 999);
         },
-        element,
+        element: $el ?? target,
         get container() {
             const root = popup() ?? document.createElement('div');
-            return $ ? $(root) : root;
+            return $el ? $el.constructor(root) : root;
         },
-        setStartDate(d) {
-            const v = value(d);
-            if (v === undefined) return;
-            inst.setDate(v, { silent: true });
-            start = inst.getDate() ?? start;
-            if (single || end < start) end = new Date(start);
-            write();
-        },
-        setEndDate(d) {
-            const v = value(d);
-            if (v === undefined) return;
-            inst.setDate(v, { silent: true });
-            end = inst.getDate() ?? end;
-            if (end < start) end = new Date(start);
-            if (single) start = new Date(end);
-            write();
-        },
+        setStartDate: (d) => set(d),
+        setEndDate: (d) => set(d, true),
         remove() {
             unclick();
             delete (input as { focus?: unknown }).focus;
@@ -192,7 +192,7 @@ function create(target: Element, call: DaterangepickerOptions, callback?: Datera
             $el?.off('.daterangepicker').removeData('daterangepicker');
         },
     };
-    pickers.set(target, { picker, input });
+    pickers.set(target, picker);
     $el?.data('daterangepicker', picker);
     return picker;
 }
@@ -203,7 +203,6 @@ export function daterangepicker(target: string | Element, options: Daterangepick
     return create(el, options, callback);
 }
 
-// Pages set `$.fn.daterangepicker.defaults` or assign into it.
 const plugin = Object.assign(
     function (this: JQueryCollection, ...[options, callback]: unknown[]) {
         const all = Array.from(this);
@@ -215,6 +214,11 @@ const plugin = Object.assign(
         });
         return this;
     },
-    { defaults: {} as DaterangepickerOptions },
+    { defaultOptions: {} as DaterangepickerOptions },
 );
+// Pages assign into `defaultOptions` (the old name) or `defaults`, or replace either.
+Object.defineProperty(plugin, 'defaults', {
+    get: () => plugin.defaultOptions,
+    set: (v: DaterangepickerOptions) => (plugin.defaultOptions = v),
+});
 registerPlugin('daterangepicker', plugin);

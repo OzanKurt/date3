@@ -121,4 +121,80 @@ describe('daterangepicker compat', () => {
         p.remove();
         expect(document.querySelector('input')).toBeNull();
     });
+
+    it('always fires apply but calls the callback only for a changed range or a preset', () => {
+        mount('<input id="r">');
+        const cb = vi.fn();
+        const applied = vi.fn();
+        q('#r').daterangepicker({ startDate: '2026-03-02', endDate: '2026-03-05', autoApply: false, locale: { format: 'YYYY-MM-DD' } }, cb).on('apply.daterangepicker', applied);
+        const inst = Date3.get(el('#r'))!;
+        inst.open();
+        click('.date3__apply');
+        expect([applied.mock.calls.length, cb.mock.calls.length]).toEqual([1, 0]);
+        inst.open();
+        day('2026-03-10');
+        day('2026-03-12');
+        click('.date3__apply');
+        expect([applied.mock.calls.length, cb.mock.calls.length, cb.mock.calls[0]![2]]).toEqual([2, 1, undefined]);
+    });
+
+    it('labels a custom pick when ranges exist and reports an unchanged preset', () => {
+        mount('<input id="a"><input id="b">');
+        const cb = vi.fn();
+        const day1: [string, string] = ['2026-03-02', '2026-03-02'];
+        const options = { startDate: day1[0], endDate: day1[1], ranges: { One: day1 }, locale: { format: 'YYYY-MM-DD' } };
+        q('#a').daterangepicker(options, cb);
+        Date3.get(el('#a'))!.open();
+        click('[data-range="One"]');
+        Date3.get(el('#a'))!.open();
+        click('.date3__custom');
+        day('2026-03-10');
+        day('2026-03-11');
+        click('.date3__apply');
+        q('#b').daterangepicker({ ...options, locale: { format: 'YYYY-MM-DD', customRangeLabel: 'Own' } }, cb);
+        Date3.get(el('#b'))!.open();
+        expect(el('.date3__custom').textContent).toBe('Own');
+        click('.date3__custom');
+        day('2026-03-10');
+        day('2026-03-11');
+        click('.date3__apply');
+        expect(cb.mock.calls.map((c) => c[2])).toEqual(['One', 'Custom Range', 'Own']);
+    });
+
+    it('merges defaultOptions under the call options, with defaults as its alias', () => {
+        const plugin = ($.fn as any).daterangepicker;
+        expect(plugin.defaults).toBe(plugin.defaultOptions);
+        const before = plugin.defaultOptions;
+        try {
+            plugin.defaultOptions = { singleDatePicker: true, locale: { format: 'YYYY' } };
+            expect(plugin.defaults).toBe(plugin.defaultOptions);
+            mount('<input id="a"><input id="b">');
+            q('#a').daterangepicker({ startDate: '2026-03-02' , locale: {} });
+            plugin.defaults.locale = { format: 'MM' };
+            q('#b').daterangepicker();
+            expect([Date3.get(el('#a'))!.options.mode, Date3.get(el('#a'))!.options.format, Date3.get(el('#b'))!.options.format]).toEqual(['date', 'YYYY', 'MM']);
+        } finally {
+            plugin.defaults = before;
+        }
+    });
+
+    it.each([
+        ['right', '500px'],
+        ['left', '300px'],
+        ['center', '400px'],
+    ] as const)('lines the popup up with opens: %s', (opens, left) => {
+        mount('<input id="r">');
+        q('#r').daterangepicker({ opens });
+        Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 1000 });
+        const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(300);
+        const rect = vi.spyOn(el('#r__display'), 'getBoundingClientRect').mockReturnValue({ left: 500, right: 600, width: 100, top: 0, bottom: 20 } as DOMRect);
+        try {
+            Date3.get(el('#r'))!.open();
+            expect(el('.date3__popup').style.left).toBe(left);
+        } finally {
+            width.mockRestore();
+            rect.mockRestore();
+            delete (document.documentElement as { clientWidth?: number }).clientWidth;
+        }
+    });
 });

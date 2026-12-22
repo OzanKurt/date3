@@ -4,7 +4,7 @@ import { defineConfig } from 'tsup';
 const coreGlobal = {
     name: 'core-global',
     setup(build: { onResolve: Function; onLoad: Function }) {
-        build.onResolve({ filter: /\/(core\/\w+|i18n)$|^\.\/dates$/ }, (a: { path: string }) => ({ path: a.path, namespace: 'core-global' }));
+        build.onResolve({ filter: /\/(core\/\w+|i18n)$|^\.\/dates$/ }, () => ({ path: 'core', namespace: 'core-global' }));
         build.onLoad({ filter: /.*/, namespace: 'core-global' }, () => ({ contents: 'export const { Date3, ISO, formatDate, parseDate, toDate, momentFormat, dateObject } = window.Date3;' }));
     },
 };

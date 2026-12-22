@@ -5,5 +5,13 @@ import './frameworks/jquery';
 
 (window as unknown as { date3: typeof api.date3 }).date3 = api.date3;
 
-// The compat script tags use these instead of bundling their own copy.
-export default { ...api, ...dates };
+export default {
+    ...api,
+    // The compat script tags use these instead of bundling their own copy.
+    /** @internal */
+    toDate: dates.toDate,
+    /** @internal */
+    momentFormat: dates.momentFormat,
+    /** @internal */
+    dateObject: dates.dateObject,
+};
