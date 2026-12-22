@@ -150,6 +150,11 @@ export class Date3 {
         this.commit(this.toDate(v), this.isRange ? this.end : null, !!opts.silent);
     }
 
+    /** Reads a Date or a string in the field's format without writing anything. */
+    parse(v: Date | string | null): Date | null {
+        return this.toDate(v);
+    }
+
     getRange(): [Date | null, Date | null] {
         return [valid(this.start), valid(this.end)];
     }

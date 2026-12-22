@@ -26,17 +26,19 @@ const on = (v: unknown) => String(v) === 'true';
 
 function create(target: Element, call: ClockpickerOptions) {
     let start: string | undefined;
+    let autoclose = false;
     const seed = () => (start === 'now' ? now(binding.inst) : start ? parseDate(start, 'HH:mm') : null);
     const binding = fields.bind(target, (_, anchor) => {
         // The old plugin reads the target's data attributes; the call beats them.
         const o: ClockpickerOptions = { ...plugin.defaults, ...anchor.dataset, ...call };
         start = o.default;
-        const autoclose = on(o.autoclose);
+        autoclose = on(o.autoclose);
         const options: Partial<Date3Options> = {
             mode: 'time',
             timeUi: 'dial',
             format: on(o.twelvehour) ? 'hh:mmA' : 'HH:mm',
-            autoApply: autoclose,
+            // The old plugin writes once: on Done, or with autoclose when the minute is picked.
+            autoApply: false,
             autoclose,
             seed,
             messages: { apply: o.donetext || 'Done' },
@@ -51,6 +53,9 @@ function create(target: Element, call: ClockpickerOptions) {
         };
         return options;
     });
+    // With autoclose the old plugin has no buttons: the minute applies.
+    const { inst } = binding;
+    if (autoclose) inst.on('open', () => document.getElementById(inst.display?.getAttribute('aria-controls') ?? '')?.querySelector('.date3__footer')?.remove());
     return binding;
 }
 

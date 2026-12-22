@@ -128,8 +128,8 @@ function create(target: Element, call: DaterangepickerOptions, callback?: Datera
         else inst.setRange(start, end, { silent: true });
     };
 
-    /** Reads a date with the core's parser; write() then puts the input right (in manual mode it never changed). */
-    const read = (v?: Date | string) => (v === undefined ? null : (inst.setDate(v, { silent: true }), inst.getDate()));
+    /** Reads a date with the core's parser, without writing the input. */
+    const read = (v?: Date | string) => (v === undefined ? null : inst.parse(v));
     const set = (d: DateInput, last?: boolean) => {
         const v = value(d);
         if (v === undefined) return;

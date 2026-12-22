@@ -48,6 +48,20 @@ describe('clockpicker compat', () => {
         expect([popup(), q('#c').val()]).toEqual([null, '14:30']);
     });
 
+    it('writes once with autoclose: AM/PM and the hour wait for the minute', () => {
+        mount('<input id="c">');
+        const seen: string[] = [];
+        q('#c').clockpicker({ autoclose: true, twelvehour: true }).on('change', function (this: HTMLInputElement) {
+            seen.push(this.value);
+        });
+        q('#c').clockpicker('show');
+        click('.date3__ampm');
+        tick(9);
+        expect([q('#c').val(), seen]).toEqual(['', []]);
+        tick(30);
+        expect([popup(), seen]).toEqual([null, ['09:30PM']]);
+    });
+
     it('waits for the donetext button without autoclose', () => {
         mount('<input id="c">');
         q('#c').clockpicker({ donetext: 'Done' }).clockpicker('show');

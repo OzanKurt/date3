@@ -94,6 +94,7 @@ With `autoApply: true` a dial or digital time interaction commits, and fires `ch
 ```js
 d.getDate(); d.setDate(dateOrStringOrNull, { silent: true });
 d.getRange(); d.setRange(start, end);
+d.parse('24.12.2026');                                        // a Date in the field's format, or null; writes nothing
 d.open(); d.close(); d.setOptions({ min: new Date() }); d.isDisabled(date); d.destroy();
 d.on('change' | 'open' | 'close' | 'select' | 'invalid', fn); // returns an unsubscribe function
 Date3.get(el);                                                // ESM; script tag: Date3.Date3.get(el)

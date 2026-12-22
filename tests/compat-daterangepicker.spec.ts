@@ -30,6 +30,19 @@ describe('daterangepicker compat', () => {
         expect(q('#r').val()).toBe('01/03/2026 - 05/03/2026');
     });
 
+    it('fires one change per setStartDate and setEndDate, never with a half-written range', () => {
+        mount('<input id="r" name="r">');
+        q('#r').daterangepicker({ startDate: '10/03/2026', endDate: '12/03/2026', locale: { format: 'DD/MM/YYYY' } });
+        const seen: string[] = [];
+        q('#r').on('change', function (this: HTMLInputElement) {
+            seen.push(this.value);
+        });
+        const p = q('#r').data('daterangepicker');
+        p.setStartDate('20/03/2026');
+        p.setEndDate('25/03/2026');
+        expect(seen).toEqual(['20/03/2026 - 20/03/2026', '20/03/2026 - 25/03/2026']);
+    });
+
     it('leaves a blank field blank until the page writes it, and keeps the page text after close and blur', () => {
         mount('<input id="r" name="r" required>');
         const seen: unknown[] = [];
