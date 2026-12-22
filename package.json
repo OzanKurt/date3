@@ -17,6 +17,10 @@
             "types": "./dist/frameworks/jquery.d.ts",
             "default": "./dist/frameworks/jquery.js"
         },
+        "./compat/datepicker": {
+            "types": "./dist/compat/datepicker.d.ts",
+            "default": "./dist/compat/datepicker.js"
+        },
         "./global": "./dist/date3.global.js",
         "./css": {
             "types": "./dist/css.d.ts",
@@ -41,7 +45,10 @@
         "./src/render/months.ts",
         "./src/frameworks/jquery.ts",
         "./dist/frameworks/jquery.js",
-        "./dist/date3.global.js"
+        "./dist/date3.global.js",
+        "./src/compat/datepicker.ts",
+        "./dist/compat/datepicker.js",
+        "./dist/date3.compat.datepicker.js"
     ],
     "keywords": [
         "datepicker",
