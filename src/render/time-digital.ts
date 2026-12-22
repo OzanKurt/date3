@@ -1,5 +1,4 @@
 import type { Date3 } from '../core/Date3';
-import { startOfDay } from '../core/calendar';
 import { hasSeconds, is12h } from '../core/format';
 import { button, el, registerView, views } from './views';
 import './days';
@@ -18,13 +17,19 @@ export const timeUis: Partial<Record<Date3['options']['timeUi'], TimeUi>> = {};
 
 export const pad = (n: number) => String(n).padStart(2, '0');
 
-/** Time shown for one end: the draft or committed value, else the start's, else midnight today. */
+/** Time shown for one end: the draft or committed value, else the start's, else where an empty value starts. */
 export function shown(inst: Date3, end: 0 | 1): Date {
     const sel = inst.selection;
-    return new Date(sel[end] ?? sel[0] ?? startOfDay(new Date()));
+    const v = new Date(sel[end] ?? sel[0] ?? inst.blank());
+    // A time turns on 2000-01-01, which has no DST change (see Date3.pickTime).
+    if (inst.options.mode === 'time') v.setFullYear(2000, 0, 1);
+    return v;
 }
 
 export const hourOff = (inst: Date3, h: number) => !!inst.options.enabledHours && !inst.options.enabledHours.includes(h);
+
+/** True when every hour of the morning (or afternoon) is disabled, so AM (or PM) leads nowhere. */
+export const halfOff = (inst: Date3, pm: boolean) => Array.from({ length: 12 }, (_, i) => i + (pm ? 12 : 0)).every((h) => hourOff(inst, h));
 
 /** The `.date3__time` root of one end, labelled for range rows. */
 export function timeRoot(inst: Date3, end: 0 | 1): HTMLElement {
@@ -80,7 +85,7 @@ export const digital: TimeUi = (inst, end) => {
             column('minutes', m.minutes, list(60, inst.options.minuteStep).map((i) => [String(i), pad(i), i === v.getMinutes(), false])),
         ];
         if (hasSeconds(format)) cols.push(column('seconds', m.seconds, list(60).map((i) => [String(i), pad(i), i === v.getSeconds(), false])));
-        if (twelve) cols.push(column('ampm', `${m.am}/${m.pm}`, [['AM', m.am, !pm, false], ['PM', m.pm, pm, false]]));
+        if (twelve) cols.push(column('ampm', `${m.am}/${m.pm}`, [['AM', m.am, !pm, halfOff(inst, false)], ['PM', m.pm, pm, halfOff(inst, true)]]));
         const before = [...root.querySelectorAll<HTMLElement>('.date3__col')].map((c) => c.scrollTop);
         const wrap = el('div', 'date3__digital');
         wrap.append(...cols);
@@ -103,9 +108,9 @@ export const digital: TimeUi = (inst, end) => {
         else if (name === 'minutes') t.setMinutes(+value);
         else if (name === 'seconds') t.setSeconds(+value);
         else t.setHours((h % 12) + (value === 'PM' ? 12 : 0));
+        // pickTime has re-rendered the popup, this view included.
         inst.pickTime(t, end, close);
         if (!root.isConnected) return;
-        render();
         root.querySelector<HTMLElement>(`.date3__col-${name} [data-value="${value}"]`)?.focus();
     }
 

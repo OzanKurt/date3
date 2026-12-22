@@ -1,5 +1,5 @@
 import { is12h } from '../core/format';
-import { hourOff, pad, shown, timeRoot, timeUis } from './time-digital';
+import { halfOff, hourOff, pad, shown, timeRoot, timeUis } from './time-digital';
 import { button, el } from './views';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -91,7 +91,10 @@ timeUis.dial = (inst, end) => {
         readout('hours', pad(twelve() ? h % 12 || 12 : h), m.hours);
         bar.append(':');
         readout('minutes', pad(min), m.minutes);
-        if (twelve()) bar.append(button('date3__ampm', pm ? m.pm : m.am, `${m.am}/${m.pm}`));
+        if (twelve()) {
+            const toggle = bar.appendChild(button('date3__ampm', pm ? m.pm : m.am, `${m.am}/${m.pm}`));
+            toggle.disabled = halfOff(inst, !pm);
+        }
         root.replaceChildren(dial);
     }
 
@@ -111,10 +114,9 @@ timeUis.dial = (inst, end) => {
         const hours = stage === 'hours';
         turned = null;
         stage = 'minutes';
+        // pickTime has re-rendered the popup, this view included.
         inst.pickTime(t, end, close && !hours);
-        if (!root.isConnected) return;
-        render();
-        face()?.focus();
+        if (root.isConnected) face()?.focus();
     }
 
     /** The tick nearest to a pointer position: angle picks the number, distance the ring of a 24-hour face. */
@@ -150,7 +152,6 @@ timeUis.dial = (inst, end) => {
             t.setHours((t.getHours() + 12) % 24);
             turned = null;
             inst.pickTime(t, end);
-            render();
             return root.querySelector<HTMLElement>('.date3__ampm')?.focus();
         }
         const n = +b.dataset.value!;

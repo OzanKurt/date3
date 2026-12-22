@@ -150,4 +150,46 @@ describe('time', () => {
             vi.unstubAllGlobals();
         }
     });
+
+    describe('on a spring-forward day', () => {
+        // Europe/Berlin skips 02:00 to 03:00 on 2026-03-29.
+        beforeEach(() => vi.setSystemTime(new Date(2026, 2, 29, 12)));
+        it('keeps 02:30 through a minute pick', () => {
+            const d = make({ mode: 'time', value: '02:30' });
+            expect(d.input.value).toBe('02:30');
+            d.open(); click('.date3__col-minutes [data-value="30"]');
+            expect(d.input.value).toBe('02:30');
+        });
+        it('picks hour 2', () => {
+            const d = make({ mode: 'time' });
+            d.open(); click('.date3__col-hours [data-value="2"]');
+            expect(d.input.value).toMatch(/^02:/);
+        });
+        it('turns the dial from 3 down to 2', () => {
+            const d = make({ mode: 'time', timeUi: 'dial', value: '03:00' });
+            d.open();
+            key(document.activeElement as HTMLElement, 'ArrowDown'); key(document.activeElement as HTMLElement, 'Enter');
+            expect(d.input.value).toBe('02:00');
+        });
+    });
+    it('starts an empty value at the first enabled hour', () => {
+        const d = make({ mode: 'time', enabledHours: [11, 9, 10] });
+        d.open(); click('.date3__col-minutes [data-value="15"]');
+        expect(d.input.value).toBe('09:15');
+        const e = make({ mode: 'datetime', enabledHours: [9] });
+        e.open(); click('[data-date="2026-03-16"]');
+        expect(e.input.value).toBe('16.03.2026 09:00');
+    });
+    it('starts an empty value at a time-only min', () => {
+        const d = make({ mode: 'time', min: '08:30' });
+        d.open(); click('.date3__col-minutes [data-value="45"]');
+        expect(d.input.value).toBe('08:45');
+    });
+    it('disables AM or PM when every hour of that half is disabled', () => {
+        make({ mode: 'time', format: 'hh:mm A', enabledHours: [9, 10] }).open();
+        expect([...document.querySelectorAll('.date3__col-ampm [role=option]')].map((o) => o.getAttribute('aria-disabled'))).toEqual([null, 'true']);
+        document.querySelectorAll('input').forEach((i) => Date3.get(i)?.destroy());
+        make({ mode: 'time', format: 'hh:mm A', timeUi: 'dial', enabledHours: [9, 10], value: '09:00 AM' }).open();
+        expect(document.querySelector<HTMLButtonElement>('.date3__ampm')!.disabled).toBe(true);
+    });
 });

@@ -191,7 +191,7 @@ export class Date3 {
     pick(d: Date | null): void {
         if (d && this.isDisabled(d)) return;
         if (d && this.isRange) return this.pickEnd(d);
-        const v = d && this.withTime(d, this.selection[0]);
+        const v = d && this.withTime(d, this.selection[0] ?? this.blank(d));
         if (v && this.waits) this.draft = [v, null];
         else this.commit(v, null, false);
         this.emit('select', v && this.waits ? { ...this.detail(), date: new Date(v) } : this.detail());
@@ -209,7 +209,8 @@ export class Date3 {
         // The end has no day while the first end of a range pick waits for the second.
         if (end && this.anchor) return;
         const next = this.selection;
-        const v = new Date(day ? t : (next[end] ?? next[0] ?? startOfDay(new Date())));
+        // A time has no day: a fixed one without a DST change keeps 02:30 from becoming 03:30 on a spring-forward day.
+        const v = this.kind === 'time' ? new Date(2000, 0, 1) : new Date(day ? t : (next[end] ?? next[0] ?? this.blank()));
         v.setHours(t.getHours(), this.stepped(new Date(t)).getMinutes(), hasSeconds(this.format) ? t.getSeconds() : 0, 0);
         next[end] = v;
         const [a, b] = [next[0] ?? v, this.isRange ? next[1] : null];
@@ -218,6 +219,20 @@ export class Date3 {
         this.emit('select', { ...this.detail(), date: new Date(a), range: this.isRange ? [new Date(a), b && new Date(b)] : null });
         if (close) return this.waits ? this.apply() : this.done();
         this.view?.render();
+    }
+
+    /**
+     * @internal Where a pick starts when the value is empty: min's time on its day (any day for a time), moved to the
+     * first enabled hour, minutes rounded up to minuteStep. A time sits on 2000-01-01 (see pickTime).
+     */
+    blank(day = this.kind === 'time' ? new Date(2000, 0, 1) : startOfDay(new Date())): Date {
+        const d = new Date(day);
+        const { min } = this;
+        const step = this.options.minuteStep;
+        if (min && (this.kind === 'time' || sameDay(min, d))) d.setHours(min.getHours(), Math.ceil(min.getMinutes() / step) * step, 0, 0);
+        const hours = [...(this.options.enabledHours ?? [])].sort((a, b) => a - b);
+        if (hours.length && !hours.includes(d.getHours())) d.setHours(hours.find((h) => h > d.getHours()) ?? hours[0]!, 0, 0, 0);
+        return d;
     }
 
     /** @internal Commits the pick waiting for Apply, then closes. */
@@ -437,11 +452,11 @@ export class Date3 {
         const anchor = this.anchor;
         if (!anchor) {
             // The first end carries the start time, which the time row may change before the second pick.
-            this.draft = [this.withTime(d, this.start), null];
+            this.draft = [this.withTime(d, this.start ?? this.blank(d)), null];
             this.emit('select', { ...this.detail(), date: new Date(d), range: [new Date(d), null] });
         } else {
             const [a, b] = compareDay(d, anchor) < 0 ? [d, anchor] : [anchor, d];
-            const range: [Date, Date] = [this.withTime(a, anchor), this.withTime(b, this.end)];
+            const range: [Date, Date] = [this.withTime(a, anchor), this.withTime(b, this.end ?? this.blank(b))];
             if (!this.waits) {
                 this.commit(range[0], range[1], false);
                 // A datetime range stays open for its times.

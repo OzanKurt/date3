@@ -34,9 +34,9 @@ it('rejects impossible dates instead of rolling over', () => {
 it('accepts unpadded input for padded tokens', () => {
     expect(parseDate('1.3.2026', 'DD.MM.YYYY')?.getDate()).toBe(1);
 });
-it('returns today for time-only formats and maps 12 AM to midnight', () => {
+it('anchors time-only formats to 2000-01-01 and maps 12 AM to midnight', () => {
     const d = parseDate('12:30 am', 'hh:mm a')!;
-    expect([d.toDateString(), d.getHours(), d.getMinutes()]).toEqual([new Date().toDateString(), 0, 30]);
+    expect([d.toDateString(), d.getHours(), d.getMinutes()]).toEqual([new Date(2000, 0, 1).toDateString(), 0, 30]);
 });
 it('detects format parts', () => {
     expect([hasDate('HH:mm'), hasTime('HH:mm'), is12h('hh:mm A'), hasSeconds('HH:mm:ss')]).toEqual([false, true, true, true]);

@@ -142,9 +142,10 @@ export function parseDate(text: string, format: string, locale = 'en'): Date | n
     if (hours > 23 || minutes > 59 || seconds > 59) return null;
     if (half && meridiem) hours = (hours % 12) + (meridiem === 'pm' ? 12 : 0);
 
-    const today = new Date();
-    // Missing parts come from today only when the format has no coarser part to anchor them.
     const hasAny = year !== undefined || month !== undefined || day !== undefined;
+    // A time alone sits on 2000-01-01, a day without a DST change, so 02:30 stays 02:30 on a spring-forward day.
+    const today = hasAny || !tokens.some((t) => /^[Hhms]/.test(t)) ? new Date() : new Date(2000, 0, 1);
+    // Missing parts come from today only when the format has no coarser part to anchor them.
     const y = year ?? today.getFullYear();
     const m = month ?? (year !== undefined ? 0 : today.getMonth());
     const d = day ?? (hasAny ? 1 : today.getDate());

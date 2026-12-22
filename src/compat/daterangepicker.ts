@@ -85,7 +85,7 @@ function create(target: Element, call: DaterangepickerOptions, callback?: Datera
         locale: 'en',
         separator: l.separator ?? ' - ',
         // A single date has no Apply button in the old plugin either; with timePicker there always is one.
-        autoApply: !timed && (single || o.autoApply),
+        autoApply: !timed && (single || !!o.autoApply),
         manual: !auto,
         min: value(o.minDate),
         max: value(o.maxDate),
