@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>date3 with Bootstrap 4</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="../node_modules/bootstrap4/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="../src/date3.css">
+    <link rel="stylesheet" href="../src/themes/bootstrap4.css">
+</head>
+<body>
+<main class="container py-4">
+    <h1>date3 with Bootstrap 4</h1>
+    <p>Bootstrap 4 needs jQuery 3, so it has its own page. <a href="index.html">Back to all examples</a>.</p>
+    <button type="button" class="btn btn-outline-primary" data-toggle="modal" data-target="#modal">Open modal</button>
+    <div class="modal fade" id="modal" tabindex="-1" role="dialog" aria-labelledby="modal-title" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header"><h5 class="modal-title" id="modal-title">Pickers in a modal</h5><button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button></div>
+                <div class="modal-body">
+                    <label for="modal-date">Date</label><input id="modal-date" class="form-control mb-3" data-date3>
+                    <label for="modal-time">Dial time</label><input id="modal-time" class="form-control mb-3" data-date3="time" data-date3-time-ui="dial">
+                    <label for="modal-old">bootstrap-datepicker call</label><input id="modal-old" class="form-control">
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+<script src="../node_modules/jquery3/dist/jquery.min.js"></script>
+<script src="../node_modules/bootstrap4/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../dist/date3.global.js"></script>
+<script src="../dist/date3.compat.datepicker.js"></script>
+<script>
+    $('#modal-old').datepicker({ format: 'dd-mm-yyyy', autoclose: true });
+</script>
+</body>
+</html>

@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>date3 examples</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="../node_modules/bootstrap/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="../src/date3.css">
+    <link rel="stylesheet" href="../src/themes/bootstrap5.css" id="theme">
+    <style>
+        main { max-width: 960px; }
+        h2 { font-size: 1.15rem; margin-top: 2.5rem; }
+        pre { min-height: 3rem; max-height: 16rem; overflow: auto; padding: .75rem; background: var(--bs-tertiary-bg); border-radius: 6px; font-size: .8rem; white-space: pre-wrap; }
+        label { font-size: .875rem; margin-bottom: .2rem; }
+    </style>
+</head>
+<body>
+<main class="container py-4">
+    <h1>date3</h1>
+    <p>Every field writes its stored value to the original input. Submit the form to see what a server would receive. The <a href="bootstrap4.html">Bootstrap 4 page</a> has the Bootstrap 4 modal.</p>
+    <div class="d-flex gap-3 align-items-center">
+        <label for="theme-select" class="mb-0">Theme</label>
+        <select id="theme-select" class="form-select w-auto">
+            <option value="bootstrap5">bootstrap5</option>
+            <option value="bootstrap4">bootstrap4</option>
+            <option value="tailwind">tailwind</option>
+            <option value="">none (base styles)</option>
+        </select>
+        <label class="mb-0"><input type="checkbox" id="dark"> dark</label>
+    </div>
+
+    <form id="demo" autocomplete="off">
+        <h2>Modes (data-date3)</h2>
+        <div class="row g-3">
+            <div class="col-md-4"><label for="m-date">Date</label><input id="m-date" name="date" class="form-control" data-date3></div>
+            <div class="col-md-4"><label for="m-time">Time, digital</label><input id="m-time" name="time" class="form-control" data-date3="time" data-date3-minute-step="5"></div>
+            <div class="col-md-4"><label for="m-dial">Time, dial</label><input id="m-dial" name="dial" class="form-control" data-date3="time" data-date3-time-ui="dial"></div>
+            <div class="col-md-4"><label for="m-datetime">Date and time, digital</label><input id="m-datetime" name="datetime" class="form-control" data-date3="datetime"></div>
+            <div class="col-md-4"><label for="m-datetime-dial">Date and time, dial, Apply</label><input id="m-datetime-dial" name="datetime_dial" class="form-control" data-date3="datetime" data-date3-time-ui="dial" data-date3-auto-apply="false"></div>
+            <div class="col-md-4"><label for="m-seconds">12-hour with seconds</label><input id="m-seconds" name="seconds" class="form-control" data-date3="time" data-date3-format="hh:mm:ss A"></div>
+            <div class="col-md-6"><label for="m-range">Range, two months</label><input id="m-range" name="range" class="form-control" data-date3="range"></div>
+            <div class="col-md-6"><label for="m-dtrange">Date-time range, Apply</label><input id="m-dtrange" name="dtrange" class="form-control" data-date3="datetime-range" data-date3-auto-apply="false"></div>
+        </div>
+
+        <h2>Ranges with presets and a second input</h2>
+        <div class="row g-3">
+            <div class="col-md-6"><label for="presets">Presets sidebar</label><input id="presets" name="presets" class="form-control"></div>
+            <div class="col-md-3"><label for="from">From (endInput)</label><input id="from" name="from" class="form-control"></div>
+            <div class="col-md-3"><label for="to">To</label><input id="to" name="to" class="form-control" readonly></div>
+        </div>
+
+        <h2>Limits</h2>
+        <div class="row g-3">
+            <div class="col-md-4"><label for="minmax">Next 30 days only</label><input id="minmax" name="minmax" class="form-control" required></div>
+            <div class="col-md-4"><label for="weekends">No weekends, not the 1st or 15th</label><input id="weekends" name="weekdays" class="form-control"></div>
+            <div class="col-md-4"><label for="hours">Office hours, 15 minute steps</label><input id="hours" name="hours" class="form-control" data-date3="datetime" data-date3-enabled-hours="9,10,11,13,14,15,16,17" data-date3-minute-step="15" data-date3-disabled-days-of-week="0,6"></div>
+        </div>
+
+        <h2>Value and placement</h2>
+        <div class="row g-3">
+            <div class="col-md-4"><label for="native">type="date", native: auto (ISO)</label><input type="date" id="native" name="native" class="form-control" data-date3></div>
+            <div class="col-md-4"><label for="native-always">type="datetime-local", native: always (ISO)</label><input type="datetime-local" id="native-always" name="native_always" class="form-control" data-date3 data-date3-native="always"></div>
+            <div class="col-md-4"><label for="submit">submitFormat YYYY-MM-DD, Turkish</label><input id="submit" name="submit" class="form-control" data-date3 data-date3-locale="tr" data-date3-format="D MMMM YYYY" data-date3-submit-format="YYYY-MM-DD"></div>
+            <div class="col-md-4"><label for="up">drops: up, opens: left</label><input id="up" name="up" class="form-control" data-date3 data-date3-drops="up" data-date3-opens="left"></div>
+            <div class="col-md-4"><label for="el">&lt;date3-input&gt;</label><date3-input id="el" name="element" mode="datetime"></date3-input></div>
+        </div>
+
+        <p class="mt-4 d-flex gap-2">
+            <button class="btn btn-primary">Submit</button>
+            <button type="reset" class="btn btn-outline-secondary">Reset</button>
+        </p>
+    </form>
+    <p class="mb-1">new FormData(form)</p>
+    <pre id="formdata"></pre>
+    <p class="mb-1">$(form).serialize()</p>
+    <pre id="serialized"></pre>
+
+    <h2>Bootstrap 5 modal</h2>
+    <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modal">Open modal</button>
+    <div class="modal fade" id="modal" tabindex="-1" aria-labelledby="modal-title" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header"><h5 class="modal-title" id="modal-title">Pickers in a modal</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+                <div class="modal-body">
+                    <label for="modal-date">Date</label><input id="modal-date" class="form-control mb-3" data-date3>
+                    <label for="modal-time">Dial time</label><input id="modal-time" class="form-control mb-3" data-date3="time" data-date3-time-ui="dial">
+                    <label for="modal-range">Range</label><input id="modal-range" class="form-control" data-date3="range">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <h2>Compat: bootstrap-datepicker</h2>
+    <div class="row g-3">
+        <div class="col-md-4"><label for="dp">On an input</label><input id="dp" class="form-control log-compat"></div>
+        <div class="col-md-4"><label for="dp-wrap-input">On an .input-group wrapper</label>
+            <div class="input-group date log-compat" id="dp-wrap"><input id="dp-wrap-input" class="form-control"><button type="button" class="btn btn-outline-secondary">Calendar</button></div>
+        </div>
+    </div>
+
+    <h2>Compat: bootstrap-daterangepicker</h2>
+    <div class="row g-3">
+        <div class="col-md-6"><label for="drp">Range with presets and callback</label><input id="drp" class="form-control log-compat"></div>
+        <div class="col-md-6"><label for="drp-single">Single date with time</label><input id="drp-single" class="form-control log-compat"></div>
+    </div>
+
+    <h2>Compat: Eonasdan datetimepicker</h2>
+    <div class="row g-3">
+        <div class="col-md-4"><label for="tardis">The tardis v3 call</label><input id="tardis" class="form-control log-compat"></div>
+        <div class="col-md-4"><label for="dtp">Date and time</label><input id="dtp" class="form-control log-compat"></div>
+    </div>
+
+    <h2>Compat: clockpicker</h2>
+    <div class="row g-3">
+        <div class="col-md-4"><label for="cp">Done button</label><input id="cp" class="form-control log-compat"></div>
+        <div class="col-md-4"><label for="cp12">autoclose, twelvehour</label><input id="cp12" class="form-control log-compat"></div>
+    </div>
+
+    <p class="mb-1 mt-3">Event log</p>
+    <pre id="log" aria-live="polite"></pre>
+</main>
+
+<script src="../node_modules/jquery/dist/jquery.min.js"></script>
+<script src="../node_modules/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../dist/date3.global.js"></script>
+<script src="../dist/date3.compat.datepicker.js"></script>
+<script src="../dist/date3.compat.daterangepicker.js"></script>
+<script src="../dist/date3.compat.datetimepicker.js"></script>
+<script src="../dist/date3.compat.clockpicker.js"></script>
+<script>
+    const day = (offset) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + offset); return d; };
+    const monthStart = (offset) => { const d = day(0); d.setMonth(d.getMonth() + offset, 1); return d; };
+    const monthEnd = (offset) => { const d = monthStart(offset + 1); d.setDate(0); return d; };
+    const ranges = {
+        'Today': [day(0), day(0)],
+        'Last 7 days': [day(-6), day(0)],
+        'Last 30 days': [day(-29), day(0)],
+        'This month': [monthStart(0), monthEnd(0)],
+        'Last month': [monthStart(-1), monthEnd(-1)],
+    };
+
+    date3('#presets', { mode: 'range', ranges });
+    date3('#from', { mode: 'range', endInput: '#to' });
+    date3('#minmax', { min: day(0), max: day(30) });
+    date3('#weekends', { disabledDaysOfWeek: [0, 6], disabledDates: (d) => d.getDate() === 1 || d.getDate() === 15 });
+
+    document.getElementById('theme-select').addEventListener('change', (e) => {
+        const link = document.getElementById('theme');
+        link.disabled = !e.target.value;
+        if (e.target.value) link.href = '../src/themes/' + e.target.value + '.css';
+    });
+    document.getElementById('dark').addEventListener('change', (e) => {
+        const root = document.documentElement;
+        root.classList.toggle('dark', e.target.checked);
+        root.dataset.bsTheme = e.target.checked ? 'dark' : 'light';
+    });
+
+    document.getElementById('demo').addEventListener('submit', (e) => {
+        e.preventDefault();
+        document.getElementById('formdata').textContent = [...new FormData(e.target)].map(([k, v]) => k + ' = ' + v).join('\n');
+        document.getElementById('serialized').textContent = $(e.target).serialize();
+    });
+
+    const log = (line) => { const out = document.getElementById('log'); out.textContent = line + '\n' + out.textContent; };
+    // Old event names, listened to the old way. `changeDate change` on one element would double-report, so each is its own line.
+    $('.log-compat').on('changeDate clearDate show hide apply.daterangepicker cancel.daterangepicker show.daterangepicker hide.daterangepicker dp.change dp.show dp.hide change', function (e) {
+        // Bootstrap's own show and hide events have a namespace of their own.
+        if (/^bs\./.test(e.namespace)) return;
+        const name = e.namespace ? e.type + '.' + e.namespace : e.type;
+        const input = this.matches('input') ? this : this.querySelector('input');
+        log((this.id || input.id) + ': ' + name + ' "' + input.value + '"');
+    });
+
+    $('#dp').datepicker({ format: 'dd-mm-yyyy', autoclose: true, todayBtn: true, clearBtn: true, todayHighlight: true });
+    $('#dp-wrap').datepicker({ format: 'dd.mm.yyyy', startDate: day(0), daysOfWeekDisabled: [0, 6] });
+
+    $('#drp').daterangepicker({ locale: { format: 'DD-MM-YYYY' }, ranges, opens: 'right' }, (start, end, label) =>
+        log('drp: callback ' + start.format('DD-MM-YYYY') + ' to ' + end.format('DD-MM-YYYY') + ' (' + label + ')'));
+    $('#drp-single').daterangepicker({ singleDatePicker: true, timePicker: true, timePicker24Hour: true, timePickerIncrement: 5, locale: { format: 'DD/MM/YYYY HH:mm' } });
+
+    $('#tardis').datetimepicker({ pickTime: false, icons: { time: 'fa fa-clock-o', date: 'fa fa-calendar', up: 'fa fa-arrow-up', down: 'fa fa-arrow-down' }, format: 'DD-MM-YYYY', maxDate: new Date(new Date().getFullYear(), 11, 31) });
+    $('#dtp').datetimepicker({ format: 'DD.MM.YYYY HH:mm', stepping: 5 });
+
+    $('#cp').clockpicker({ donetext: 'Done', default: 'now' });
+    $('#cp12').clockpicker({ autoclose: true, twelvehour: true });
+</script>
+</body>
+</html>
