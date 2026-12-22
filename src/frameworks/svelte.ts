@@ -7,6 +7,7 @@
  */
 import { Date3 } from '../core/Date3';
 import type { Date3Detail, Date3Options } from '../types';
+import { keyOf } from './key';
 
 export interface Date3ActionParams extends Partial<Date3Options> {
     /** Controlled stored value. */
@@ -20,9 +21,8 @@ export function date3(node: HTMLInputElement, params: Date3ActionParams = {}): {
         const { value: _v, onChange: _c, onReady: _r, ...opts } = p;
         return opts;
     };
-    const keyOf = (p: Date3ActionParams): string => JSON.stringify(split(p), (_k, x: unknown) => (typeof x === 'function' || x instanceof RegExp ? String(x) : x));
     let current = params;
-    let key = keyOf(params);
+    let key = keyOf(split(params));
     let pushing = false;
     if (params.value !== undefined) node.value = params.value;
     const d = new Date3(node, split(params));
@@ -41,7 +41,7 @@ export function date3(node: HTMLInputElement, params: Date3ActionParams = {}): {
     return {
         update(p) {
             current = p;
-            const k = keyOf(p);
+            const k = keyOf(split(p));
             if (k !== key) {
                 key = k;
                 d.setOptions(split(p));

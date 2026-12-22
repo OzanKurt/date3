@@ -11,8 +11,7 @@
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, watch, type App, type PropType } from 'vue';
 import { Date3 } from '../core/Date3';
 import type { Date3Detail, Date3Options } from '../types';
-
-const keyOf = (v: unknown): string => JSON.stringify(v, (_k, x: unknown) => (typeof x === 'function' || x instanceof RegExp ? String(x) : x));
+import { keyOf } from './key';
 
 export const Date3Input = defineComponent({
     name: 'Date3Input',
@@ -58,7 +57,11 @@ export const Date3Input = defineComponent({
             d?.input.remove();
             d = null;
         });
-        expose({ instance: () => d });
+        expose({
+            get instance() {
+                return d;
+            },
+        });
         return () => h('span', { ref: box, class: attrs.class, style: attrs.style });
     },
 });

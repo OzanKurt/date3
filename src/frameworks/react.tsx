@@ -13,6 +13,7 @@ import { forwardRef, useEffect, useRef } from 'react';
 import type { CSSProperties, MutableRefObject, ReactElement, Ref } from 'react';
 import { Date3 } from '../core/Date3';
 import type { Date3Detail, Date3Options } from '../types';
+import { keyOf } from './key';
 
 export interface Date3InputProps {
     /** Controlled stored value. */
@@ -29,9 +30,6 @@ export interface Date3InputProps {
     /** Extra attributes for the `<input>`, read on mount (required, disabled, aria-*, data-*...). */
     inputProps?: Record<string, string>;
 }
-
-/** Options compared by content, so inline objects do not call setOptions on every render. */
-const keyOf = (v: unknown): string => JSON.stringify(v ?? {}, (_k, x: unknown) => (typeof x === 'function' || x instanceof RegExp ? String(x) : x));
 
 function assignRef<T>(ref: Ref<T> | undefined, value: T): void {
     if (typeof ref === 'function') ref(value);

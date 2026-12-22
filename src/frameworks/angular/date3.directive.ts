@@ -7,7 +7,7 @@
  * The control value is the stored value (ISO for native-like modes, else `submitFormat` or `format`).
  * Option changes go through `setOptions`; the instance is never rebuilt.
  */
-import { Directive, ElementRef, forwardRef, Input, NgZone, OnChanges, OnDestroy, OnInit } from '@angular/core';
+import { Directive, ElementRef, forwardRef, inject, Input, NgZone, OnChanges, OnDestroy, OnInit } from '@angular/core';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import type { ControlValueAccessor } from '@angular/forms';
 import { Date3 } from '../../core/Date3';
@@ -28,11 +28,11 @@ export class Date3Directive implements OnInit, OnChanges, OnDestroy, ControlValu
     private pushing = false;
     private onChange: (v: string) => void = () => {};
     private onTouched: () => void = () => {};
+    private offBlur: (() => void) | null = null;
 
-    constructor(
-        private el: ElementRef<HTMLInputElement>,
-        private zone: NgZone,
-    ) {}
+    // inject() rather than constructor parameters: JIT (TestBed) needs no decorator metadata.
+    private el: ElementRef<HTMLInputElement> = inject(ElementRef);
+    private zone = inject(NgZone);
 
     private get options(): Partial<Date3Options> {
         return this.date3 || {};
@@ -45,7 +45,10 @@ export class Date3Directive implements OnInit, OnChanges, OnDestroy, ControlValu
         const d = this.zone.runOutsideAngular(() => new Date3(input, this.options));
         this.instance = d;
         d.on('change', ({ value }) => this.pushing || this.zone.run(() => this.onChange(value)));
-        (d.display ?? input).addEventListener('blur', () => this.zone.run(() => this.onTouched()));
+        const target = d.display ?? input;
+        const blur = (): void => this.zone.run(() => this.onTouched());
+        target.addEventListener('blur', blur);
+        this.offBlur = () => target.removeEventListener('blur', blur);
     }
 
     ngOnChanges(): void {
@@ -53,6 +56,8 @@ export class Date3Directive implements OnInit, OnChanges, OnDestroy, ControlValu
     }
 
     ngOnDestroy(): void {
+        this.offBlur?.();
+        this.offBlur = null;
         this.instance?.destroy();
         this.instance = null;
     }
