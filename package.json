@@ -112,12 +112,16 @@
         "clockpicker",
         "no-dependencies"
     ],
+    "publishConfig": {
+        "access": "public"
+    },
     "repository": {
         "type": "git",
         "url": "git+https://github.com/OzanKurt/date3.git"
     },
     "scripts": {
         "build": "tsup && node scripts/build-angular.mjs && node scripts/copy-assets.mjs && node scripts/check-dist.mjs && node scripts/size.mjs",
+        "prepublishOnly": "npm test && npm run build",
         "test": "vitest run",
         "typecheck": "tsc --noEmit"
     },

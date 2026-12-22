@@ -1,5 +1,5 @@
 // Types the CSS import, marks the React entry as a client module, and ships the CSS and script-tag builds into a sibling laravel-date3 checkout (when present) so it works from Git.
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 
 writeFileSync('dist/css.d.ts', 'export {};\n');
 const react = 'dist/frameworks/react.js';
@@ -13,6 +13,7 @@ const files = [
 const laravel = process.env.DATE3_LARAVEL ?? '../laravel-date3';
 if (existsSync(`${laravel}/composer.json`)) {
     mkdirSync(`${laravel}/resources/dist`, { recursive: true });
-    for (const f of files) copyFileSync(f, `${laravel}/resources/dist/${f.split('/').pop()}`);
+    // The maps are not shipped (the asset route serves no .map), so the Laravel copies drop the reference to them.
+    for (const f of files) writeFileSync(`${laravel}/resources/dist/${f.split('/').pop()}`, readFileSync(f, 'utf8').replace(/\n?\/\/# sourceMappingURL=\S+\s*$/, '\n'));
     console.log(`assets: ok, copied ${files.length} to ${laravel}/resources/dist`);
 } else console.log(`assets: ok (no ${laravel} checkout, Laravel dist not refreshed)`);
