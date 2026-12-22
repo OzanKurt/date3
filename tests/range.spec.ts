@@ -154,6 +154,31 @@ describe('range', () => {
         expect(d.input.value).toBe('01.03.2026 - 02.03.2026');
         expect(document.querySelector('.date3__popup')).not.toBeNull();
     });
+    it('keeps a started pick through setOptions', () => {
+        const d = make({ mode: 'range' });
+        d.open();
+        click('[data-date="2026-03-10"]');
+        d.setOptions({ disabledDates: () => false });
+        click('[data-date="2026-03-12"]');
+        expect(d.input.value).toBe('10.03.2026 - 12.03.2026');
+    });
+    it('keeps a pick waiting for Apply through setOptions', () => {
+        const d = make({ mode: 'range', autoApply: false });
+        d.open();
+        click('[data-date="2026-03-10"]'); click('[data-date="2026-03-12"]');
+        d.setOptions({ disabledDates: () => false });
+        expect(document.querySelector<HTMLButtonElement>('.date3__apply')!.disabled).toBe(false);
+        click('.date3__apply');
+        expect(d.input.value).toBe('10.03.2026 - 12.03.2026');
+    });
+    it('drops a started pick when setOptions changes the mode', () => {
+        const d = make({ mode: 'range' });
+        d.open();
+        click('[data-date="2026-03-10"]');
+        d.setOptions({ mode: 'date' });
+        expect(d.getRange()).toEqual([null, null]);
+        expect(d.selection).toEqual([null, null]);
+    });
     it('does not preview from the cell focused after a pick in the second month', () => {
         const d = make({ mode: 'range' });
         d.open();

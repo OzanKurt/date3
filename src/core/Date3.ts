@@ -174,6 +174,8 @@ export class Date3 {
     }
 
     setOptions(p: Partial<Date3Options>): void {
+        // A pick under way survives a re-render that passes new options (an inline closure), unless the mode changes its shape.
+        const draft = p.mode === undefined || p.mode === this.options.mode ? this.draft : null;
         Object.assign(this.options, p);
         this.parseConstraints();
         // Pending text is not a value: rewriting would replace the server value or the typed text with the last valid one.
@@ -186,6 +188,7 @@ export class Date3 {
             // Rewrites the stored value when a format changed; never announces it as a user change.
             this.commit(this.start, this.end, true);
         }
+        this.draft = draft;
         // New constraints, locale or week start change what the open popup shows.
         const focused = !!this.view?.root.contains(document.activeElement);
         this.view?.render();

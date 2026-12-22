@@ -55,6 +55,19 @@ describe('react', () => {
         expect([inst.isDisabled(new Date(2026, 0, 10)), inst.isDisabled(new Date(2026, 0, 11))]).toEqual([false, true]);
     });
 
+    it('a re-render with a new inline closure keeps a started range pick', () => {
+        const onChange = vi.fn();
+        const el = (n: number) => <Date3Input name="r" defaultValue="01.03.2026 - 02.03.2026" onChange={onChange} options={{ mode: 'range', disabledDates: blockDay(n) }} />;
+        const { container, rerender } = renderReact(el(25));
+        const inst = Date3.get(container.querySelector('input[name="r"]')!)!;
+        inst.open();
+        document.querySelector<HTMLElement>('[data-date="2026-03-10"]')!.click();
+        rerender(el(26));
+        document.querySelector<HTMLElement>('[data-date="2026-03-12"]')!.click();
+        expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ value: '10.03.2026 - 12.03.2026' }));
+        inst.close();
+    });
+
     it('StrictMode leaves one input and one live instance', () => {
         const { container, unmount } = renderReact(
             <StrictMode>
