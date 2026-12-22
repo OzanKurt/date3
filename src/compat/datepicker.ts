@@ -38,7 +38,6 @@ interface State {
     format: string;
     /** Display text date3 last wrote, to tell which of the two inputs a script changed before `update`. */
     shown: string;
-    updating: boolean;
     destroy(): void;
 }
 
@@ -47,9 +46,11 @@ const states = new WeakMap<Element, State>();
 /** A date or a string in the field's format; anything else (bootstrap's -Infinity, false, '') means no limit. */
 const limit = (v: unknown) => (v instanceof Date || (typeof v === 'string' && v) ? v : undefined);
 
-function create(target: Element, o: DatepickerOptions): State {
+function create(target: Element, call: DatepickerOptions): State {
     const { input, anchor, proxy } = resolveTarget(target);
-    const format = o.format ?? input.dataset.dateFormat ?? anchor.dataset.dateFormat ?? 'mm/dd/yyyy';
+    const o = { ...plugin.defaults, ...call };
+    // As in the old plugin, the element's data attribute beats the page-wide default.
+    const format = call.format ?? input.dataset.dateFormat ?? anchor.dataset.dateFormat ?? o.format ?? 'mm/dd/yyyy';
     const options: Partial<Date3Options> = {
         format: bootstrapFormat(format),
         // bootstrap-datepicker is English unless told otherwise; the page's locale would change posted month names.
@@ -110,7 +111,6 @@ function create(target: Element, o: DatepickerOptions): State {
         inst,
         format,
         shown: display?.value ?? '',
-        updating: false,
         destroy() {
             anchor.removeEventListener('click', click);
             inst.destroy();
@@ -122,22 +122,12 @@ function create(target: Element, o: DatepickerOptions): State {
     return state;
 }
 
-/** Re-reads the field after a script wrote it; a write into the display (a class selector matches both) wins. */
-function update(state: State): void {
-    const { inst } = state;
-    const { input, display } = inst;
-    // A change handler may call update again.
-    if (state.updating) return;
-    state.updating = true;
-    try {
-        if (display && display.value !== state.shown) input.value = display.value;
-        input.dispatchEvent(new Event('change', { bubbles: true }));
-        const date = inst.getDate();
-        if (date) inst.setDate(date, { silent: true });
-        state.shown = display?.value ?? '';
-    } finally {
-        state.updating = false;
-    }
+/**
+ * A script's write to the original has already synced through the core's value hook, so only a write into the
+ * display (a class selector matches both) is left to copy over.
+ */
+function update({ inst: { input, display }, shown }: State): void {
+    if (display && display.value !== shown) input.value = display.value;
 }
 
 function call(state: State, method: string, arg: unknown): void {
@@ -183,7 +173,12 @@ export function datepicker(target: string | Element | ArrayLike<Element>, arg?: 
     return run(Array.from(els), arg, value);
 }
 
-registerPlugin('datepicker', function (this: JQueryCollection, ...[arg, value]: unknown[]) {
-    const result = run(Array.from(this), arg as DatepickerOptions | string | undefined, value);
-    return arg === 'getDate' ? result : this;
-});
+// Pages set `$.fn.datepicker.defaults` or assign into it.
+const plugin = Object.assign(
+    function (this: JQueryCollection, ...[arg, value]: unknown[]) {
+        const result = run(Array.from(this), arg as DatepickerOptions | string | undefined, value);
+        return arg === 'getDate' ? result : this;
+    },
+    { defaults: {} as DatepickerOptions },
+);
+registerPlugin('datepicker', plugin);

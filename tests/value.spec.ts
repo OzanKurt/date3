@@ -150,6 +150,24 @@ describe('fix round 1', () => {
         d.setDate(new Date(2026, 0, 2));
         expect([input.mock.calls.length, change.mock.calls.length]).toEqual([1, 1]);
     });
+    it('chains to an own value property and puts it back on destroy', () => {
+        const el = mount('<input>').querySelector('input')!;
+        const native = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!;
+        const seen = vi.fn();
+        const own: PropertyDescriptor = {
+            configurable: true,
+            enumerable: false,
+            get() { return native.get!.call(this); },
+            set(v: string) { seen(v); native.set!.call(this, v); },
+        };
+        Object.defineProperty(el, 'value', own);
+        const d = new Date3(el);
+        el.value = '02.01.2026';
+        expect(seen).toHaveBeenLastCalledWith('02.01.2026');
+        expect(d.display!.value).toBe('02.01.2026');
+        d.destroy();
+        expect(Object.getOwnPropertyDescriptor(el, 'value')).toEqual({ ...own });
+    });
     it('fails a required empty form through the display, not the hidden original', () => {
         const form = mount('<form><input name="d" required></form>') as HTMLFormElement;
         const el = form.querySelector('input')!;

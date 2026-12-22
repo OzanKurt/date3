@@ -85,7 +85,9 @@ export class Date3 {
             this.listen(target, 'input', sync);
             this.listen(target, 'change', sync);
             // Page code such as jQuery's `.val(x)` writes the value without an event; treat it as a write followed by `input`.
-            const { get, set } = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!;
+            // Another library may have hooked this element already: chain to it, and hand it back on destroy.
+            const own = Object.getOwnPropertyDescriptor(target, 'value');
+            const { get, set } = own?.set ? own : Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!;
             Object.defineProperty(target, 'value', {
                 configurable: true,
                 enumerable: true,
@@ -97,7 +99,10 @@ export class Date3 {
                     sync();
                 },
             });
-            this.cleanups.push(() => delete (target as { value?: string }).value);
+            this.cleanups.push(() => {
+                if (own) Object.defineProperty(target, 'value', own);
+                else delete (target as { value?: string }).value;
+            });
         }
         // Hidden inputs reset to their value attribute, which date3's writes replaced, so put the server defaults back.
         this.listen(document, 'reset', (e) => {
@@ -468,13 +473,16 @@ export class Date3 {
         const endInput = this.isRange ? this.endInput : null;
         // The value hook must not read back a half-written range.
         this.writing = true;
-        if (endInput) {
-            this.input.value = this.text(start, this.storeFormat);
-            endInput.value = this.text(end, this.storeFormat);
-        } else {
-            this.input.value = this.joined(this.storeFormat);
+        try {
+            if (endInput) {
+                this.input.value = this.text(start, this.storeFormat);
+                endInput.value = this.text(end, this.storeFormat);
+            } else {
+                this.input.value = this.joined(this.storeFormat);
+            }
+        } finally {
+            this.writing = false;
         }
-        this.writing = false;
         const changed = this.values() !== before;
         if (changed) {
             // Frameworks bound to the original input (x-model, wire:model) listen for these.

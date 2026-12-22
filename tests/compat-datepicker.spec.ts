@@ -69,15 +69,30 @@ describe('bootstrap-datepicker compat', () => {
         q('#d').datepicker('destroy');
         expect(Date3.get(el('#d'))).toBeUndefined();
     });
-    it('update reads a value written to the original, even from its own change handler', () => {
+    it('update reads a value written to the original, even firing no native change', () => {
         mount('<input id="d" name="d" value="16.03.2026">');
         q('#d').datepicker({ format: 'dd.mm.yyyy' });
-        const changed = vi.fn(() => q('#d').datepicker('update'));
+        const changed = vi.fn();
         q('[name=d]').on('change', changed).val('18.03.2026').datepicker('update');
         expect(q('#d').val()).toBe('18.03.2026');
-        expect(changed).toHaveBeenCalledTimes(1);
+        q('#d').datepicker('update');
+        expect(changed).not.toHaveBeenCalled();
         q('#d').datepicker('update', '19.03.2026');
         expect(q('#d').val()).toBe('19.03.2026');
+    });
+    it('takes page-wide defaults under data-date-format and the call options', () => {
+        const plugin = ($.fn as any).datepicker;
+        expect(plugin.defaults).toEqual({});
+        plugin.defaults.format = 'dd/mm/yyyy';
+        try {
+            mount('<input id="a"><input id="b"><input id="c" data-date-format="yyyy">');
+            q('#a').datepicker().datepicker('setDate', new Date(2026, 2, 16));
+            q('#b').datepicker({ format: 'dd-mm-yyyy' }).datepicker('setDate', new Date(2026, 2, 16));
+            q('#c').datepicker('setDate', new Date(2026, 2, 16));
+            expect([q('#a').val(), q('#b').val(), q('#c').val()]).toEqual(['16/03/2026', '16-03-2026', '2026']);
+        } finally {
+            plugin.defaults = {};
+        }
     });
     it('moves the limits and takes data-date-format', () => {
         mount('<input id="d" data-date-format="yyyy-mm-dd">');
