@@ -1,0 +1,65 @@
+{
+    "name": "@ozankurt/date3",
+    "version": "0.1.0",
+    "description": "Dependency-free date, time and range picker.",
+    "type": "module",
+    "license": "MIT",
+    "author": "Ozan Kurt",
+    "main": "./dist/index.js",
+    "module": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "default": "./dist/index.js"
+        },
+        "./package.json": "./package.json"
+    },
+    "files": [
+        "dist",
+        "README.md",
+        "LICENSE"
+    ],
+    "sideEffects": [
+        "*.css"
+    ],
+    "keywords": [
+        "datepicker",
+        "timepicker",
+        "daterangepicker",
+        "datetimepicker",
+        "clockpicker",
+        "no-dependencies"
+    ],
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/OzanKurt/date3.git"
+    },
+    "scripts": {
+        "build": "tsup && node scripts/copy-assets.mjs && node scripts/size.mjs",
+        "test": "vitest run",
+        "typecheck": "tsc --noEmit"
+    },
+    "devDependencies": {
+        "@angular/common": "^21.2.27",
+        "@angular/compiler": "^21.2.27",
+        "@angular/compiler-cli": "^21.2.27",
+        "@angular/core": "^21.2.27",
+        "@angular/forms": "^21.2.27",
+        "@angular/platform-browser": "^21.2.27",
+        "@types/jquery": "^4.0.1",
+        "@types/react": "^18.3.33",
+        "alpinejs": "^3.17.6",
+        "bootstrap": "^5.3.8",
+        "jquery": "^4.1.0",
+        "jsdom": "^29.1.1",
+        "react": "^18.3.1",
+        "react-dom": "^18.3.1",
+        "rxjs": "^7.8.2",
+        "tslib": "^2.9.1",
+        "tsup": "^9.0.0",
+        "typescript": "~6.0.3",
+        "vitest": "^5.1.2",
+        "vue": "^3.5.47"
+    }
+}
