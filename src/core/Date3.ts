@@ -60,6 +60,8 @@ export class Date3 {
 
         const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
         const leaveNative = this.nativeIso && (this.options.native === 'never' || (this.options.native === 'auto' && coarse));
+        // Server defaults, read before mount() turns the original into a hidden input whose value is its value attribute.
+        const defaults = [input, this.endInput].filter((x): x is HTMLInputElement => !!x).map((el) => [el, el.defaultValue] as const);
         if (!leaveNative) this.display = this.mount(type);
 
         const sync = () => this.writing || this.sync(false);
@@ -68,17 +70,22 @@ export class Date3 {
             this.listen(target, 'input', sync);
             this.listen(target, 'change', sync);
         }
-        // A hidden input's value is its value attribute, so the form's own reset cannot bring the server value back.
-        const initial = input.defaultValue;
+        // Hidden inputs reset to their value attribute, which date3's writes replaced, so put the server defaults back.
         this.listen(document, 'reset', (e) => {
             if (e.target !== input.form) return;
-            // After the browser's reset has cleared the display and the end input.
+            // After the browser's own reset, which also lets a listener cancel it.
             setTimeout(() => {
-                if (instances.get(input) !== this) return;
-                if (this.display) input.value = initial;
+                if (e.defaultPrevented || instances.get(input) !== this) return;
+                if (this.display) defaults.forEach(([el, v]) => (el.value = v));
                 this.sync(false);
             });
         });
+        // Runs after mount()'s cleanup has restored the original type.
+        this.cleanups.push(() => defaults.forEach(([el, v]) => {
+            const value = el.value;
+            el.defaultValue = v;
+            el.value = value;
+        }));
         this.parseConstraints();
         this.sync(true);
     }
@@ -119,7 +126,8 @@ export class Date3 {
         this.parseConstraints();
         // Pending text is not a value: rewriting would replace the server value or the typed text with the last valid one.
         // New formats, locale or constraints may now accept it; a failure again leaves both inputs alone.
-        if (this.pending) return this.pending.typed ? this.typed() : this.sync(false);
+        // Quiet: only a typed value that now becomes valid is announced.
+        if (this.pending) return this.pending.typed ? this.typed(this.pending.text, true) : this.sync(true);
         // Rewrites the stored value when a format changed; never announces it as a user change.
         this.commit(this.start, this.end, true);
     }
@@ -205,7 +213,6 @@ export class Date3 {
         mirror();
 
         const id = input.id;
-        const initial = input.defaultValue;
         const hidden = input.hidden;
         const ariaHidden = input.getAttribute('aria-hidden');
         if (id) {
@@ -232,7 +239,6 @@ export class Date3 {
         this.cleanups.push(() => {
             observer.disconnect();
             display.remove();
-            const value = input.value;
             if (type === null) input.removeAttribute('type');
             else input.setAttribute('type', type);
             delete input.dataset.date3Type;
@@ -240,9 +246,6 @@ export class Date3 {
             if (ariaHidden === null) input.removeAttribute('aria-hidden');
             else input.setAttribute('aria-hidden', ariaHidden);
             if (id) input.id = id;
-            // Writes to the hidden type went into the value attribute; give the form its reset default back.
-            input.defaultValue = initial;
-            input.value = value;
         });
         return display;
     }
@@ -336,10 +339,10 @@ export class Date3 {
     }
 
     /** Parses what the user typed on blur or Enter; a failure keeps the text. */
-    private typed(): void {
-        const display = this.display!;
-        const text = display.value.trim();
-        this.shown = display.value;
+    private typed(raw = this.display!.value, quiet = false): void {
+        const text = raw.trim();
+        // A quiet re-check must not mark a half-typed correction in the display as already processed.
+        if (!quiet) this.shown = raw;
         if (!text) return this.commit(null, null, false);
         const parts = this.isRange ? text.split(this.options.separator) : [text];
         const dates = parts.map((p) => this.toDate(p.trim()));
@@ -347,9 +350,9 @@ export class Date3 {
         if (dates.some((d) => !d) || (this.isRange && parts.length !== 2)) error = this.messages.invalid;
         else error = this.check(dates[0]!, dates[1] ?? null);
         if (error) {
-            this.pending = { text: display.value, error, typed: true };
+            this.pending = { text: raw, error, typed: true };
             this.setValidity(error);
-            this.emit('invalid', this.detail(display.value));
+            if (!quiet) this.emit('invalid', this.detail(raw));
             return;
         }
         this.commit(dates[0]!, dates[1] ?? null, false);

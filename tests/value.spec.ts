@@ -166,3 +166,46 @@ describe('fix round 2', () => {
         expect([el.value, d.display!.value, d.display!.validationMessage]).toEqual(['05-01-2026', '05-01-2026', '']);
     });
 });
+
+describe('fix round 3', () => {
+    const tick = () => new Promise((r) => setTimeout(r));
+    it('keeps the picked value when a listener cancels the reset', async () => {
+        const form = mount('<form><input name="d" value="01.02.2026"></form>') as HTMLFormElement;
+        const el = form.querySelector('input')!;
+        const d = new Date3(el);
+        d.setDate(new Date(2026, 4, 6));
+        const change = vi.fn(); d.on('change', change);
+        form.addEventListener('reset', (e) => e.preventDefault());
+        form.reset();
+        await tick();
+        expect([el.value, d.display!.value]).toEqual(['06.05.2026', '06.05.2026']);
+        expect(change).not.toHaveBeenCalled();
+    });
+    it('restores a hidden endInput on reset and destroy', async () => {
+        const form = mount('<form><input name="start" value="01.02.2026"><input type="hidden" name="end" value="03.02.2026"></form>') as HTMLFormElement;
+        const [s, e] = form.querySelectorAll('input');
+        const d = new Date3(s!, { mode: 'range', endInput: e! });
+        d.setRange(new Date(2026, 4, 6), new Date(2026, 4, 8));
+        expect(e!.value).toBe('08.05.2026');
+        form.reset();
+        await tick();
+        expect([s!.value, e!.value, d.display!.value]).toEqual(['01.02.2026', '03.02.2026', '01.02.2026 - 03.02.2026']);
+        d.setRange(new Date(2026, 4, 6), new Date(2026, 4, 8));
+        d.destroy();
+        // A type="hidden" end input's value is its value attribute: keeping the picked value wins over the default.
+        expect([s!.defaultValue, s!.value, e!.value]).toEqual(['01.02.2026', '06.05.2026', '08.05.2026']);
+    });
+    it('re-checks pending typed text quietly and ignores a half-typed correction', () => {
+        const el = mount('<input>').querySelector('input')!;
+        const d = new Date3(el, { min: '2026-01-10' });
+        const invalid = vi.fn(); d.on('invalid', invalid);
+        typeText(d.display!, '05.01.2026'); blur(d.display!);
+        typeText(d.display!, '07.01.20');
+        d.setOptions({ min: '2026-01-08' });
+        expect(invalid).toHaveBeenCalledTimes(1);
+        expect(d.display!.validationMessage).toBe(MESSAGES.en.min.replace('{date}', '08.01.2026'));
+        blur(d.display!);
+        expect(invalid).toHaveBeenCalledTimes(2);
+        expect(invalid).toHaveBeenLastCalledWith(expect.objectContaining({ text: '07.01.20' }));
+    });
+});
