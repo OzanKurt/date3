@@ -39,9 +39,6 @@ export function monthGrid(year: number, month: number, weekStart: number): Date[
     return Array.from({ length: 42 }, (_, i) => startOfDay(addDays(first, i - lead)));
 }
 
-// For engines without week info. Anything not listed starts on Monday.
-const WEEK_START: Record<string, number> = { en: 0, 'en-US': 0, 'en-GB': 1 };
-
 type WeekInfo = { firstDay: number };
 
 export function weekStart(locale: string): number {
@@ -51,9 +48,10 @@ export function weekStart(locale: string): number {
         // Intl counts Monday 1 to Sunday 7.
         if (info) return info.firstDay % 7;
     } catch {
-        // Unsupported or malformed locale: use the table.
+        // Unsupported or malformed locale: use the fallback.
     }
-    return WEEK_START[locale] ?? WEEK_START[locale.split('-')[0]!] ?? 1;
+    // For engines without week info: of the supported locales only US English starts on Sunday.
+    return locale === 'en' || locale === 'en-US' ? 0 : 1;
 }
 
 export function monthNames(locale: string, style: 'long' | 'short'): string[] {

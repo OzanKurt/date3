@@ -30,6 +30,10 @@ describe('calendar math', () => {
         expect(g.every((d, i) => i === 0 || compareDay(d, g[i - 1]!) === 1)).toBe(true);
         expect(g.every((d) => d.getHours() === 0)).toBe(true);
         expect(g[0]!.getDay()).toBe(1);
+        const oct = monthGrid(2026, 9, 1); // October 2026, clocks go back
+        expect(oct).toHaveLength(42);
+        expect(oct.every((d, i) => i === 0 || compareDay(d, oct[i - 1]!) === 1)).toBe(true);
+        expect(oct[0]!.getDay()).toBe(1);
     });
 });
 
@@ -38,9 +42,9 @@ describe('locale data', () => {
         expect(weekStart('en-US')).toBe(0);
         expect(weekStart('tr')).toBe(1);
     });
-    it('falls back to a table without week info', () => {
+    it('falls back without week info', () => {
         vi.stubGlobal('Intl', { ...Intl, DateTimeFormat: Intl.DateTimeFormat, Locale: class {} });
-        expect(['en', 'en-US', 'en-GB', 'tr-TR', 'de', 'fr', 'es'].map(weekStart)).toEqual([0, 0, 1, 1, 1, 1, 1]);
+        expect(['en', 'en-US', 'en-GB', 'en-AU', 'tr-TR', 'de', 'fr', 'es'].map(weekStart)).toEqual([0, 0, 1, 1, 1, 1, 1, 1]);
     });
     it('names months and weekdays through Intl', () => {
         expect(monthNames('de', 'long')[2]).toBe('März');
