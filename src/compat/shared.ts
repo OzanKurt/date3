@@ -120,10 +120,11 @@ export function bindings() {
 }
 
 /** The current time on the minute step; a time alone sits on 2000-01-01 like every other one. */
-export function now(inst: Date3): Date {
+export function now(inst: Date3, nearest = false): Date {
     const d = new Date();
     if (inst.options.mode === 'time') d.setFullYear(2000, 0, 1);
-    d.setMinutes(d.getMinutes() - (d.getMinutes() % inst.options.minuteStep), 0, 0);
+    const step = inst.options.minuteStep;
+    d.setMinutes((nearest ? Math.round : Math.floor)(d.getMinutes() / step) * step, 0, 0);
     return d;
 }
 

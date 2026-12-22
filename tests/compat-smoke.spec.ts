@@ -26,6 +26,7 @@ describe.skipIf(missing.length > 0)('built compat script tags', () => {
         $('#t').datetimepicker({ format: 'DD.MM.YYYY HH:mm' }).data('DateTimePicker').date('02.03.2026 14:30');
         expect($('#t').data('DateTimePicker').date().format('HH:mm')).toBe('14:30');
         $('#c').clockpicker({ twelvehour: true, default: '14:45' }).clockpicker('show');
+        window.document.querySelector('.date3__apply').click();
         expect($('#c').val()).toBe('02:45PM');
         window.close();
     });

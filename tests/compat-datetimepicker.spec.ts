@@ -67,7 +67,7 @@ describe('datetimepicker compat', () => {
         expect([api.minDate(), q('#t').val(), inst('#t').isDisabled(new Date(2026, 0, 9))]).toEqual([false, '05.01.2026', false]);
     });
 
-    it('fills now on the first open of an empty field unless useCurrent is off', () => {
+    it('fills now on every open of an empty field unless useCurrent is off', () => {
         vi.useFakeTimers({ toFake: ['Date'] });
         vi.setSystemTime(new Date(2026, 4, 6, 10, 37));
         mount('<input id="a"><input id="b">');
@@ -79,9 +79,10 @@ describe('datetimepicker compat', () => {
         a.hide();
         a.date(null);
         a.show();
+        expect(q('#a').val()).toBe('06.05.2026 10:30');
         a.hide();
         q('#b').data('DateTimePicker').show();
-        expect([q('#a').val(), q('#b').val()]).toEqual(['', '']);
+        expect(q('#b').val()).toBe('');
     });
 
     it('anchors a wrapper to its first input, opens from the addon and fires show and hide', () => {
@@ -96,6 +97,22 @@ describe('datetimepicker compat', () => {
         expect([seen, /-15$/.test(q('#t').val())]).toEqual([['show', 'hide'], true]);
         q('#w').data('DateTimePicker').destroy();
         expect([Date3.get(el('#t')), q('#w').data('DateTimePicker'), el('#t').type]).toEqual([undefined, undefined, 'text']);
+    });
+
+    it('rounds now to the nearest step for the v3 option name', () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date(2026, 4, 6, 10, 38));
+        mount('<input id="a"><input id="b">');
+        q('#a').datetimepicker({ format: 'HH:mm', minuteStepping: 15 }).data('DateTimePicker').show();
+        q('#b').datetimepicker({ format: 'HH:mm', stepping: 15 }).data('DateTimePicker').show();
+        expect([q('#a').val(), q('#b').val()]).toEqual(['10:45', '10:30']);
+    });
+
+    it('calls a named method and throws on an unknown one', () => {
+        mount('<input id="t">');
+        q('#t').datetimepicker({ format: 'YYYY-MM-DD', useCurrent: false });
+        expect(q('#t').datetimepicker('date', '2026-03-02').datetimepicker('date').format()).toBe('2026-03-02');
+        expect(() => q('#t').datetimepicker('toggle')).toThrow('unknown datetimepicker method "toggle"');
     });
 
     it('keeps the instance on a second call and works without jQuery', () => {

@@ -49,6 +49,8 @@ export interface Date3Options {
     manual?: boolean;
     /** @internal Compat: a minute picked on the dial closes the popup. */
     autoclose?: boolean;
+    /** @internal Compat: where the time views start while the value is empty; nothing is written. */
+    seed?: () => Date | null;
     /** @internal Compat: called after the user applies a value in the popup, once it has closed. */
     onApply?: (preset?: string) => void;
     /** Overrides for UI strings. */

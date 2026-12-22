@@ -20,7 +20,7 @@ export const pad = (n: number) => String(n).padStart(2, '0');
 /** Time shown for one end: the draft or committed value, else the start's, else where an empty value starts. */
 export function shown(inst: Date3, end: 0 | 1): Date {
     const sel = inst.selection;
-    const v = new Date(sel[end] ?? sel[0] ?? inst.blank());
+    const v = new Date(sel[end] ?? sel[0] ?? inst.options.seed?.() ?? inst.blank());
     // A time turns on 2000-01-01, which has no DST change (see Date3.pickTime).
     if (inst.options.mode === 'time') v.setFullYear(2000, 0, 1);
     return v;

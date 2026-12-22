@@ -58,20 +58,38 @@ describe('clockpicker compat', () => {
         expect([popup(), q('#c').val()]).toEqual([null, '14:30']);
     });
 
-    it('prefills the default on open', () => {
+    it('seeds only the dial from the default: opening and closing writes nothing', () => {
+        mount('<input id="c">');
+        const fn = vi.fn();
+        q('#c').clockpicker({ default: '10:30' }).on('change', fn);
+        q('#c').clockpicker('show');
+        expect(el<HTMLElement>('.date3__readout').textContent).toBe('10');
+        q('#c').clockpicker('hide');
+        expect([q('#c').val(), fn.mock.calls.length]).toEqual(['', 0]);
+    });
+
+    it('writes what the dial shows on Done, with the default button text', () => {
         vi.useFakeTimers({ toFake: ['Date'] });
         vi.setSystemTime(new Date(2026, 4, 6, 10, 37));
         mount('<input id="c"><input id="d"><input id="e" value="06:00">');
         q('#c').clockpicker({ default: 'now' });
         q('#d').clockpicker({ default: '14:45', twelvehour: true });
         q('#e').clockpicker({ default: 'now' });
-        expect(q('#c').val()).toBe('');
-        q('#c').clockpicker('show').clockpicker('hide');
-        q('#d').clockpicker('show');
-        expect(el<HTMLElement>('.date3__readout').textContent).toBe('02');
-        q('#d').clockpicker('hide');
-        q('#e').clockpicker('show');
+        const done = (id: string) => {
+            q(id).clockpicker('show');
+            expect(el<HTMLElement>('.date3__apply').textContent).toBe('Done');
+            click('.date3__apply');
+        };
+        ['#c', '#d', '#e'].forEach(done);
         expect([q('#c').val(), inst('#c').getDate()?.getFullYear(), q('#d').val(), q('#e').val()]).toEqual(['10:37', 2000, '02:45PM', '06:00']);
+    });
+
+    it('keeps the default minutes when only the hour is turned', () => {
+        mount('<input id="c">');
+        q('#c').clockpicker({ default: '10:30' }).clockpicker('show');
+        tick(14);
+        click('.date3__apply');
+        expect(q('#c').val()).toBe('14:30');
     });
 
     it('reads data attributes from a wrapper and opens from its addon', () => {

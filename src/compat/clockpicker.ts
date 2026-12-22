@@ -4,7 +4,8 @@
  * A dial that posts `HH:mm`, or `hh:mmA` with `twelvehour`; the field gets a native `change` from the core.
  */
 import type { Date3Options } from '../types';
-import { bindings, now, prefill, registerPlugin, type JQueryCollection } from './shared';
+import { parseDate } from '../core/format';
+import { bindings, now, registerPlugin, type JQueryCollection } from './shared';
 
 export { install } from './shared';
 
@@ -12,7 +13,7 @@ export interface ClockpickerOptions {
     donetext?: string;
     autoclose?: boolean;
     twelvehour?: boolean;
-    /** `'now'` or `'HH:mm'`, filled into an empty field when the picker opens. */
+    /** `'now'` or `'HH:mm'`: where the dial of an empty field starts. */
     default?: string;
     placement?: 'top' | 'bottom' | 'left' | 'right';
     align?: 'top' | 'bottom' | 'left' | 'right';
@@ -25,6 +26,7 @@ const on = (v: unknown) => String(v) === 'true';
 
 function create(target: Element, call: ClockpickerOptions) {
     let start: string | undefined;
+    const seed = () => (start === 'now' ? now(binding.inst) : start ? parseDate(start, 'HH:mm') : null);
     const binding = fields.bind(target, (_, anchor) => {
         // The old plugin reads the target's data attributes; the call beats them.
         const o: ClockpickerOptions = { ...plugin.defaults, ...anchor.dataset, ...call };
@@ -34,25 +36,28 @@ function create(target: Element, call: ClockpickerOptions) {
             mode: 'time',
             timeUi: 'dial',
             format: on(o.twelvehour) ? 'hh:mmA' : 'HH:mm',
-            // The Done button of the old plugin, when the page names it.
-            autoApply: autoclose || !o.donetext,
+            autoApply: autoclose,
             autoclose,
+            seed,
+            messages: { apply: o.donetext || 'Done' },
+            // Done writes what the dial shows, also when nothing was turned.
+            onApply() {
+                const { inst } = binding;
+                if (!inst.input.value) inst.setDate(seed() ?? inst.blank());
+            },
             // `left` and `right` of the field have no counterpart; the popup then picks its own side.
             drops: o.placement === 'top' ? 'up' : o.placement === 'bottom' ? 'down' : undefined,
             opens: o.align === 'right' ? 'left' : undefined,
         };
-        if (o.donetext) options.messages = { apply: o.donetext };
         return options;
     });
-    const { inst } = binding;
-    inst.on('open', () => start && prefill(inst, start === 'now' ? now(inst) : start));
     return binding;
 }
 
 function run(els: Element[], arg?: ClockpickerOptions | string): void {
     for (const el of els) {
         const found = fields.find(el);
-        // As in the old plugin, a second call keeps the picker and a method on a fresh element does nothing.
+        // A second call keeps the picker; show, hide and remove do nothing on a fresh element, an unknown name throws.
         if (typeof arg !== 'string') {
             if (!found) create(el, arg ?? {});
         } else if (arg === 'show') found?.inst.open();

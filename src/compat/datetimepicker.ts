@@ -44,6 +44,8 @@ export interface DateTimePicker {
     destroy(): void;
 }
 
+const METHODS = ['date', 'getDate', 'setDate', 'minDate', 'maxDate', 'show', 'hide', 'destroy'];
+
 const fields = bindings();
 const apis = new WeakMap<Binding, DateTimePicker>();
 
@@ -91,10 +93,9 @@ function create(target: Element, call: DatetimepickerOptions, $el?: any): DateTi
         // The old plugin reports a cleared field as `false`.
         fire('dp.change', { date: object(date) ?? false, oldDate });
     });
-    let fresh = o.useCurrent !== false;
     inst.on('open', () => {
-        if (fresh) prefill(inst, now(inst));
-        fresh = false;
+        // v3, told apart by its option name, rounds to the nearest step.
+        if (o.useCurrent !== false) prefill(inst, now(inst, !!o.minuteStepping && !o.stepping));
         fire('dp.show');
     });
     inst.on('close', () => fire('dp.hide'));
@@ -148,9 +149,16 @@ export function datetimepicker(target: string | Element, options: Datetimepicker
 }
 
 const plugin = Object.assign(
-    function (this: JQueryCollection, ...[options]: unknown[]) {
-        Array.from(this).forEach((el, i) => init(el, (options ?? {}) as DatetimepickerOptions, (this as any).eq(i)));
-        return this;
+    function (this: JQueryCollection, ...[arg, ...args]: unknown[]) {
+        const method = typeof arg === 'string' ? arg : '';
+        if (typeof arg === 'string' && !METHODS.includes(arg)) throw new Error(`date3: unknown datetimepicker method "${arg}".`);
+        const results = Array.from(this).map((el, i) => {
+            const api = init(el, method ? {} : ((arg ?? {}) as DatetimepickerOptions), (this as any).eq(i));
+            const result = method ? (api as any)[method](...args) : api;
+            return result === api ? undefined : result;
+        });
+        // A getter answers for the first element; everything else chains.
+        return results[0] === undefined ? this : results[0];
     },
     { defaults: {} as DatetimepickerOptions },
 );
