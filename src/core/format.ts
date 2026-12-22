@@ -23,13 +23,12 @@ function compile(format: string): Part[] {
 
 const nameCache = new Map<string, string[]>();
 
-/** Month names (January first) or weekday names (Sunday first) for a name token. */
-function names(token: string, locale: string): string[] {
-    const key = `${locale}|${token}`;
+/** Month names (January first) or weekday names (Sunday first) for a name token. The result is cached: do not mutate. */
+export function names(token: string, locale: string, width: 'long' | 'short' | 'narrow' = token.length === 4 ? 'long' : 'short'): string[] {
+    const key = `${locale}|${token}|${width}`;
     let list = nameCache.get(key);
     if (list) return list;
     const month = token[0] === 'M';
-    const width = token.length === 4 ? 'long' : 'short';
     const intl = new Intl.DateTimeFormat(locale, { calendar: 'gregory', [month ? 'month' : 'weekday']: width });
     // 2023-01-01 is a Sunday.
     list = Array.from({ length: month ? 12 : 7 }, (_, i) => intl.format(month ? new Date(2023, i, 1, 12) : new Date(2023, 0, 1 + i, 12)));
