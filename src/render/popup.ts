@@ -116,6 +116,7 @@ export function createPopup(inst: Date3): PopupView {
     });
     on(root, 'keydown', (e) => {
         const k = e as KeyboardEvent;
+        keyboard = true;
         if (k.key === 'Escape') {
             k.preventDefault();
             // An enclosing Bootstrap modal closes on Escape too.
@@ -153,7 +154,11 @@ export function createPopup(inst: Date3): PopupView {
             k.target.click();
         }
     });
+    // Focus follows the preview only when the keyboard moved it, not when a pick refocused the grid's active cell.
+    let keyboard = false;
+    on(root, 'pointerdown', () => (keyboard = false));
     const hover = (e: Event) => {
+        if (e.type === 'focusin' && !keyboard) return;
         const b = (e.target as Element).closest?.<HTMLButtonElement>('button[data-date]');
         if (b && body.contains(b)) view.hover?.(b);
     };

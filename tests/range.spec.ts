@@ -36,7 +36,6 @@ describe('range', () => {
         expect([root.querySelector<HTMLInputElement>('#a__value, #a')!.value, root.querySelector<HTMLInputElement>('#b')!.value]).toEqual(['10.03.2026', '12.03.2026']);
     });
     it('applies a preset range', () => {
-        vi.setSystemTime(new Date(2026, 2, 15));
         const d = make({ mode: 'range', ranges: { Week: [new Date(2026, 2, 9), new Date(2026, 2, 15)] } });
         d.open(); click('[data-range="Week"]');
         expect(d.input.value).toBe('09.03.2026 - 15.03.2026');
@@ -145,6 +144,27 @@ describe('range', () => {
         expect(buttons.map((b) => b.classList.contains('is-active'))).toEqual([true, false, false]);
         click('.date3__custom');
         expect((document.activeElement as HTMLElement).dataset.date).toBe('2026-03-09');
+    });
+    it('drops a started pick when the value is set from outside', () => {
+        const d = make({ mode: 'range' });
+        d.open();
+        click('[data-date="2026-03-10"]');
+        d.setRange('2026-03-01', '2026-03-02');
+        click('[data-date="2026-03-12"]');
+        expect(d.input.value).toBe('01.03.2026 - 02.03.2026');
+        expect(document.querySelector('.date3__popup')).not.toBeNull();
+    });
+    it('does not preview from the cell focused after a pick in the second month', () => {
+        const d = make({ mode: 'range' });
+        d.open();
+        click('[data-date="2026-04-20"]');
+        expect(document.querySelectorAll('.is-in-range')).toHaveLength(0);
+    });
+    it('keeps the times of day in a datetime range', () => {
+        const d = make({ mode: 'datetime-range', value: '01.03.2026 08:00 - 02.03.2026 17:30' });
+        d.open();
+        click('[data-date="2026-03-20"]'); click('[data-date="2026-03-10"]');
+        expect(d.input.value).toBe('10.03.2026 08:00 - 20.03.2026 17:30');
     });
     it('shows no Apply or Cancel when autoApply is on', () => {
         make({ mode: 'range' }).open();

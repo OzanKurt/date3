@@ -1,6 +1,6 @@
 import type { Date3 } from '../core/Date3';
 
-export type ViewName = 'days' | 'months' | 'years' | 'time' | 'ranges';
+export type ViewName = 'days' | 'months' | 'years' | 'time';
 
 /** What a view gets from the popup that owns it. */
 export interface PopupContext {

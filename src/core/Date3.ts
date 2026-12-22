@@ -421,6 +421,8 @@ export class Date3 {
     /** Writes both inputs from the given dates, then validates and announces a real change. */
     private commit(start: Date | null, end: Date | null, silent: boolean): void {
         this.pending = null;
+        // A value set while a range pick is under way replaces that pick.
+        this.draft = null;
         this.start = start;
         this.end = end;
         const before = this.values();

@@ -136,18 +136,23 @@
     color: var(--d3-primary-500);
 }
 
-/* Range: two months side by side; the popup is the container so the bottom sheet gets one month. */
+/*
+ * The panes wrapper is the size container, so the switch measures the space the months really get.
+ * Range: 37rem = 592px, minus 2 * 8px padding and 2 * 1px border = 574px > 560px.
+ * With presets: 46rem = 736px, minus 18px, minus the list (128px min-width + 8px padding + 1px border)
+ * and the 8px gap = 573px > 560px. The bottom sheet is narrower than 576px, so it shows one month.
+ */
 .date3__popup.is-range {
-    container: date3 / inline-size;
-    width: 36rem;
+    width: 37rem;
 }
 .date3__popup.has-ranges {
     display: grid;
     grid-template-columns: auto 1fr;
     column-gap: 0.5rem;
-    width: 45rem;
+    width: 46rem;
 }
 .date3__panes {
+    container: date3-panes / inline-size;
     display: flex;
     gap: 1rem;
 }
@@ -163,7 +168,7 @@
     margin-bottom: 0.25rem;
     font-weight: 600;
 }
-@container date3 (max-width: 560px) {
+@container date3-panes (max-width: 560px) {
     .date3__pane + .date3__pane {
         display: none;
     }
