@@ -3,8 +3,13 @@ import { Date3 } from '../src';
 import { click, key, make, mount } from './helpers';
 
 afterEach(() => {
+    // Instances hold document listeners; destroy them before the DOM goes.
+    document.querySelectorAll('input').forEach((i) => Date3.get(i)?.destroy());
+    delete (window as unknown as { jQuery?: unknown }).jQuery;
     document.body.innerHTML = '';
 });
+
+const cleanups = (d: Date3) => (d as unknown as { openCleanups: unknown[] }).openCleanups;
 
 describe('popup', () => {
     it('opens on focus and renders the selected month', () => {
@@ -119,5 +124,69 @@ describe('popup', () => {
         d.open();
         d.destroy();
         expect(document.querySelector('.date3__popup')).toBeNull();
+        expect(cleanups(d)).toHaveLength(0);
+    });
+    it('closes on a Bootstrap 4 modal hide triggered through jQuery', () => {
+        (window as unknown as { jQuery: typeof $ }).jQuery = $;
+        const root = mount('<div class="modal show"><div class="modal-content"><input></div></div>');
+        const d = new Date3(root.querySelector('input')!);
+        d.open();
+        $(root.closest('.modal')!).trigger('hide.bs.modal');
+        expect(document.querySelector('.date3__popup')).toBeNull();
+        expect(cleanups(d)).toHaveLength(0);
+    });
+    it('keeps Escape from reaching an enclosing modal', () => {
+        const root = mount('<div class="modal show"><div class="modal-content"><input></div></div>');
+        const d = new Date3(root.querySelector('input')!);
+        const seen: string[] = [];
+        root.closest('.modal')!.addEventListener('keydown', (e) => seen.push((e as KeyboardEvent).key));
+        d.open();
+        key(document.activeElement as HTMLElement, 'Escape');
+        expect(document.querySelector('.date3__popup')).toBeNull();
+        d.display!.click();
+        key(d.display!, 'Escape');
+        expect(document.querySelector('.date3__popup')).toBeNull();
+        expect(seen).toEqual([]);
+    });
+    it('closes on Tab from inside the popup and returns focus to the display', () => {
+        const d = make({ value: '15.03.2026' });
+        d.open();
+        key(document.activeElement as HTMLElement, 'Tab');
+        expect(document.querySelector('.date3__popup')).toBeNull();
+        expect(document.activeElement).toBe(d.display);
+        d.open();
+        const e = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true });
+        document.activeElement!.dispatchEvent(e);
+        expect(e.defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(d.display);
+    });
+    it('does not open on a read-only field', () => {
+        const root = mount('<input readonly value="15.03.2026">');
+        const d = new Date3(root.querySelector('input')!);
+        d.display!.focus();
+        d.open();
+        expect(document.querySelector('.date3__popup')).toBeNull();
+        expect(d.input.value).toBe('15.03.2026');
+    });
+    it('re-renders an open popup when options change', () => {
+        const d = make({ value: '15.03.2026' });
+        d.open();
+        expect(document.querySelector('[data-date="2026-03-18"]')!.classList.contains('is-disabled')).toBe(false);
+        d.setOptions({ min: '20.03.2026' });
+        expect(document.querySelector('[data-date="2026-03-18"]')!.classList.contains('is-disabled')).toBe(true);
+    });
+    it('moves keyboard state to the fallback cell when the active day is disabled', () => {
+        const d = make({ value: '15.03.2026', disabledDaysOfWeek: [0], weekStart: 0 }); // the grid starts on Sunday 1 March
+        d.open();
+        expect((document.activeElement as HTMLElement).dataset.date).toBe('2026-03-02');
+        expect(document.querySelectorAll('.date3__day[tabindex="0"]')).toHaveLength(1);
+        key(document.activeElement as HTMLElement, 'ArrowRight');
+        expect((document.activeElement as HTMLElement).dataset.date).toBe('2026-03-03');
+    });
+    it('has no view above years', () => {
+        make({ value: '15.03.2026' }).open();
+        click('.date3__title');
+        click('.date3__title');
+        expect((document.querySelector('.date3__years .date3__title') as HTMLButtonElement).disabled).toBe(true);
     });
 });

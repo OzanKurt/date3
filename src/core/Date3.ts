@@ -128,9 +128,15 @@ export class Date3 {
         // Pending text is not a value: rewriting would replace the server value or the typed text with the last valid one.
         // New formats, locale or constraints may now accept it; a failure again leaves both inputs alone.
         // Quiet: only a typed value that now becomes valid is announced.
-        if (this.pending) return this.pending.typed ? this.typed(this.pending.text, true) : this.sync(true);
-        // Rewrites the stored value when a format changed; never announces it as a user change.
-        this.commit(this.start, this.end, true);
+        if (this.pending) {
+            if (this.pending.typed) this.typed(this.pending.text, true);
+            else this.sync(true);
+        } else {
+            // Rewrites the stored value when a format changed; never announces it as a user change.
+            this.commit(this.start, this.end, true);
+        }
+        // New constraints, locale or week start change what the open popup shows.
+        this.view?.render();
     }
 
     on(event: Date3Event, fn: (detail: Date3Detail) => void): () => void {
@@ -168,6 +174,11 @@ export class Date3 {
     onOpen(target: EventTarget, type: string, fn: (e: Event) => void, capture = false): void {
         target.addEventListener(type, fn, capture);
         this.openCleanups.push(() => target.removeEventListener(type, fn, capture));
+    }
+
+    /** @internal Runs fn on close, for listeners added without onOpen (jQuery events). */
+    onOpenCleanup(fn: () => void): void {
+        this.openCleanups.push(fn);
     }
 
     /** True when a day cannot be picked: outside min/max, a disabled weekday or a disabled date. */
@@ -237,7 +248,8 @@ export class Date3 {
             if (focusGrid) this.view?.focusActive();
             return;
         }
-        if (this.display?.disabled) return;
+        // A read-only field must not be changed by a pick.
+        if (this.display?.disabled || this.display?.readOnly) return;
         this.isOpen = true;
         if (this.display) this.view = createPopup(this);
         this.emit('open', this.detail());
@@ -288,7 +300,11 @@ export class Date3 {
             else if (e.key === 'ArrowDown' && e.altKey) {
                 e.preventDefault();
                 this.show(true);
-            } else if (e.key === 'Escape' && this.isOpen) this.close();
+            } else if (e.key === 'Escape' && this.isOpen) {
+                // Handled here: an enclosing modal must not close too.
+                e.stopPropagation();
+                this.close();
+            }
         });
         this.listen(display, 'focus', () => this.refocusing || this.show(false));
         this.listen(display, 'click', () => this.show(false));

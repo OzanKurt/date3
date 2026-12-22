@@ -52,6 +52,8 @@ registerView('years', (ctx) => {
             const m = inst.messages;
             const root = el('div', 'date3__years');
             root.append(header(`${first} - ${first + 11}`, m.prevYear, m.nextYear, m.chooseYear));
+            // No view above years.
+            root.querySelector<HTMLButtonElement>('.date3__title')!.disabled = true;
             const selected = inst.getDate()?.getFullYear();
             const cells = Array.from({ length: 12 }, (_, i) => {
                 const b = button('date3__year', String(first + i));
@@ -69,7 +71,6 @@ registerView('years', (ctx) => {
                 ctx.state.focus = addMonths(f, (Number(b.dataset.year) - f.getFullYear()) * 12);
                 return ctx.show('months');
             }
-            if (b.dataset.action === 'title') return;
             ctx.state.focus = addMonths(f, b.dataset.action === 'prev' ? -144 : 144);
         },
     };

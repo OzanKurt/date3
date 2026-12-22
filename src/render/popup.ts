@@ -1,5 +1,6 @@
 import type { Date3 } from '../core/Date3';
 import { startOfDay } from '../core/calendar';
+import { ISO, parseDate } from '../core/format';
 import type { PopupView } from '../types';
 import { placePopup, resolvePopupParent } from './position';
 import { button, el, views, type PopupContext, type View, type ViewName } from './views';
@@ -7,6 +8,8 @@ import './days';
 import './months';
 
 const GAP = 4;
+
+type JQueryLike = (el: Element) => { on(type: string, fn: () => void): unknown; off(type: string, fn: () => void): unknown };
 let uid = 0;
 
 /** Builds the popup for an open instance; Date3 destroys it on close. */
@@ -47,8 +50,17 @@ export function createPopup(inst: Date3): PopupView {
 
     function focusActive(): void {
         // The active cell may be disabled (a disabled value or today); fall back to the first enabled one.
-        const target = body.querySelector<HTMLButtonElement>('.date3__grid [tabindex="0"]:not(:disabled)') ?? body.querySelector<HTMLButtonElement>('.date3__grid button:not(:disabled)');
-        target?.focus();
+        const active = body.querySelector<HTMLButtonElement>('.date3__grid [tabindex="0"]');
+        let target = active?.disabled ? null : active;
+        if (!target) {
+            target = body.querySelector<HTMLButtonElement>('.date3__grid button:not(:disabled)');
+            if (!target) return;
+            // Keep the roving tabindex and the keyboard state on the cell that really has focus.
+            if (active) active.tabIndex = -1;
+            target.tabIndex = 0;
+            if (target.dataset.date) ctx.state.focus = parseDate(target.dataset.date, ISO.date)!;
+        }
+        target.focus();
     }
 
     const on = (target: EventTarget, type: string, fn: (e: Event) => void, opts?: boolean) => inst.onOpen(target, type, fn, opts);
@@ -77,6 +89,14 @@ export function createPopup(inst: Date3): PopupView {
         const k = e as KeyboardEvent;
         if (k.key === 'Escape') {
             k.preventDefault();
+            // An enclosing Bootstrap modal closes on Escape too.
+            k.stopPropagation();
+            return inst.dismiss(true);
+        }
+        if (k.key === 'Tab') {
+            // The popup sits at the end of its portal parent, so Tab would leave from there. Return to the
+            // display: forward Tab then continues to the field after it; Shift+Tab stops on the display.
+            if (k.shiftKey) k.preventDefault();
             return inst.dismiss(true);
         }
         const inGrid = (k.target as Element).closest('.date3__grid');
@@ -103,7 +123,16 @@ export function createPopup(inst: Date3): PopupView {
     on(window, 'resize', reposition);
     on(window, 'scroll', reposition, true);
     const modal = display.closest('.modal');
-    if (modal) on(modal, 'hide.bs.modal', () => inst.dismiss(false));
+    if (modal) {
+        const hide = () => inst.dismiss(false);
+        on(modal, 'hide.bs.modal', hide);
+        // Bootstrap 4 triggers modal events through jQuery, which never calls native listeners.
+        const jq = (window as unknown as { jQuery?: JQueryLike }).jQuery;
+        if (jq) {
+            jq(modal).on('hide.bs.modal', hide);
+            inst.onOpenCleanup(() => jq(modal).off('hide.bs.modal', hide));
+        }
+    }
 
     // Not ctx.show(): opening from a focused display leaves focus where the user types.
     view = views.get(inst.options.mode === 'time' && views.has('time') ? 'time' : 'days')!(ctx);
