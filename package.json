@@ -13,15 +13,32 @@
             "types": "./dist/index.d.ts",
             "default": "./dist/index.js"
         },
+        "./jquery": {
+            "types": "./dist/frameworks/jquery.d.ts",
+            "default": "./dist/frameworks/jquery.js"
+        },
+        "./global": "./dist/date3.global.js",
+        "./css": {
+            "types": "./dist/css.d.ts",
+            "default": "./src/date3.css"
+        },
+        "./themes/*": "./src/themes/*.css",
         "./package.json": "./package.json"
     },
     "files": [
         "dist",
+        "src/date3.css",
+        "src/themes",
         "README.md",
         "LICENSE"
     ],
     "sideEffects": [
-        "*.css"
+        "*.css",
+        "./src/render/days.ts",
+        "./src/render/months.ts",
+        "./src/frameworks/jquery.ts",
+        "./dist/frameworks/jquery.js",
+        "./dist/date3.global.js"
     ],
     "keywords": [
         "datepicker",

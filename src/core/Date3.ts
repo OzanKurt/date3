@@ -56,7 +56,12 @@ export class Date3 {
     private draft: [Date, Date | null] | null = null;
 
     constructor(input: HTMLInputElement, options: Partial<Date3Options> = {}) {
-        Date3.get(input)?.destroy();
+        // The display takes over the id and classes, so a second init may be handed the display.
+        const previous = Date3.get(input);
+        if (previous) {
+            input = previous.input;
+            previous.destroy();
+        }
         instances.set(input, this);
         this.input = input;
         this.options = { ...DEFAULTS, ...options };
@@ -67,7 +72,10 @@ export class Date3 {
         const leaveNative = this.nativeIso && (this.options.native === 'never' || (this.options.native === 'auto' && coarse));
         // Server defaults, read before mount() turns the original into a hidden input whose value is its value attribute.
         const defaults = [input, this.endInput].filter((x): x is HTMLInputElement => !!x).map((el) => [el, el.defaultValue] as const);
-        if (!leaveNative) this.display = this.mount(type);
+        if (!leaveNative) {
+            this.display = this.mount(type);
+            instances.set(this.display, this);
+        }
 
         const sync = () => this.writing || this.sync(false);
         for (const target of [input, this.endInput]) {
@@ -229,7 +237,7 @@ export class Date3 {
         this.close();
         this.cleanups.splice(0).forEach((fn) => fn());
         this.handlers.clear();
-        if (instances.get(this.input) === this) instances.delete(this.input);
+        for (const el of [this.input, this.display]) if (el && instances.get(el) === this) instances.delete(el);
     }
 
     protected listen<K extends keyof HTMLElementEventMap>(target: EventTarget, type: K | string, fn: (e: HTMLElementEventMap[K]) => void, opts?: AddEventListenerOptions): () => void {
