@@ -108,6 +108,15 @@ describe('datetimepicker compat', () => {
         expect([q('#a').val(), q('#b').val()]).toEqual(['10:45', '10:30']);
     });
 
+    it('keeps a time rounded up past midnight on 2000-01-01', () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date(2026, 4, 6, 23, 55));
+        mount('<input id="a">');
+        q('#a').datetimepicker({ format: 'HH:mm', minuteStepping: 10 }).data('DateTimePicker').show();
+        const d = inst('#a').getDate()!;
+        expect([q('#a').val(), d.getFullYear(), d.getMonth(), d.getDate()]).toEqual(['00:00', 2000, 0, 1]);
+    });
+
     it('calls a named method and throws on an unknown one', () => {
         mount('<input id="t">');
         q('#t').datetimepicker({ format: 'YYYY-MM-DD', useCurrent: false });
