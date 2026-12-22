@@ -4,6 +4,8 @@ import { defineConfig } from 'vitest/config';
 process.env.TZ = 'Europe/Berlin';
 
 export default defineConfig({
+    // The Angular directive uses Angular's legacy decorators, as ngc compiles it.
+    oxc: { decorator: { legacy: true } },
     test: {
         environment: 'jsdom',
         include: ['tests/**/*.spec.ts', 'tests/**/*.spec.tsx'],
