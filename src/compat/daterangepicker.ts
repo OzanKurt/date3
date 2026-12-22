@@ -6,7 +6,7 @@
  */
 import { Date3 } from '../core/Date3';
 import type { Date3Options } from '../types';
-import { dateObject, momentFormat, openOnClick, registerPlugin, resolveTarget, toDate, trigger, type JQueryCollection, type MomentLike } from './shared';
+import { compatMode, dateObject, momentFormat, openOnClick, plainFooter, registerPlugin, resolveTarget, toDate, trigger, type JQueryCollection, type MomentLike } from './shared';
 
 export { install, type MomentLike } from './shared';
 
@@ -57,8 +57,8 @@ function create(target: Element, call: DaterangepickerOptions, callback?: Datera
     const l = { ...defaults.locale, ...call.locale };
     const single = !!o.singleDatePicker;
     const auto = o.autoUpdateInput !== false;
-    // shortcut: timePicker maps to date modes until Task 9 adds time views
-    const format = momentFormat(l.format ?? (o.timePicker ? (o.timePicker24Hour ? 'L HH:mm' : 'L LT') : 'L'));
+    const timed = o.timePicker;
+    const format = momentFormat(l.format ?? (timed ? (o.timePicker24Hour ? 'L HH:mm' : 'L LT') : 'L'));
     const messages: Date3Options['messages'] = {};
     if (l.applyLabel) messages.apply = l.applyLabel;
     if (l.cancelLabel) messages.cancel = l.cancelLabel;
@@ -74,18 +74,18 @@ function create(target: Element, call: DaterangepickerOptions, callback?: Datera
     const object = (d: Date, ...time: [number, number, number, number]) => {
         const copy = new Date(d);
         // Pages send `endDate` to the server as the end of that day.
-        if (!o.timePicker) copy.setHours(...time);
+        if (!timed) copy.setHours(...time);
         return dateObject(copy, format, inst.options.locale!)!;
     };
 
     const options: Partial<Date3Options> = {
-        mode: single ? 'date' : 'range',
+        mode: compatMode(!single, timed),
         format,
         // The old plugin is English unless told otherwise.
         locale: 'en',
         separator: l.separator ?? ' - ',
-        // A single date has no Apply button in the old plugin either.
-        autoApply: single || !!o.autoApply,
+        // A single date has no Apply button in the old plugin either; with timePicker there always is one.
+        autoApply: !timed && (single || o.autoApply),
         manual: !auto,
         min: value(o.minDate),
         max: value(o.maxDate),
@@ -158,9 +158,7 @@ function create(target: Element, call: DaterangepickerOptions, callback?: Datera
     const popup = () => document.getElementById(display?.getAttribute('aria-controls') ?? '');
     inst.on('open', () => {
         const root = popup();
-        // The old plugin has no Today or Clear button.
-        root?.querySelectorAll('.date3__today,.date3__clear').forEach((b) => b.remove());
-        root?.querySelector('.date3__footer:empty')?.remove();
+        plainFooter(root);
         // On the button itself, so it runs before the popup's own handler closes.
         const cancel = root?.querySelector('.date3__cancel');
         if (cancel) inst.onOpen(cancel, 'click', () => fire('cancel'));

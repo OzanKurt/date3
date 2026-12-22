@@ -1,6 +1,7 @@
 // Moment-shaped values for the compat layers. The script-tag builds take these from date3.global.js, so each
 // compat file stays small.
 import { ISO, formatDate, parseDate } from '../core/format';
+import type { Date3Mode } from '../types';
 
 export interface MomentLike {
     format(f?: string): string;
@@ -71,4 +72,14 @@ export function dateObject(d: Date | null, format: string, locale: string): Mome
         valueOf: () => copy.getTime(),
         clone: () => dateObject(copy, format, locale)!,
     };
+}
+
+/** The date3 mode for an old picker's range, time and date switches. */
+export const compatMode = (range: unknown, time: unknown, date: unknown = true): Date3Mode =>
+    range ? (time ? 'datetime-range' : 'range') : !date ? 'time' : time ? 'datetime' : 'date';
+
+/** Removes the Today, Now and Clear buttons, which the old pickers do not have, and the footer when that empties it. */
+export function plainFooter(root: Element | null): void {
+    root?.querySelectorAll('.date3__today,.date3__now,.date3__clear').forEach((b) => b.remove());
+    root?.querySelector('.date3__footer:empty')?.remove();
 }

@@ -7,7 +7,7 @@ const builds = {
     esm: read(['dist/index.js', ...readdirSync('dist/chunks').filter((f) => f.endsWith('.js')).map((f) => `dist/chunks/${f}`)]),
 };
 for (const [name, code] of Object.entries(builds)) {
-    for (const marker of ['date3__month', 'date3__year']) {
+    for (const marker of ['date3__month', 'date3__year', 'date3__col', 'date3__dial']) {
         if (!code.includes(marker)) {
             console.error(`check-dist: ${marker} is missing from the ${name} build; check "sideEffects" in package.json.`);
             process.exit(1);

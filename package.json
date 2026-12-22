@@ -47,6 +47,8 @@
         "*.css",
         "./src/render/days.ts",
         "./src/render/months.ts",
+        "./src/render/time-digital.ts",
+        "./src/render/time-dial.ts",
         "./src/frameworks/jquery.ts",
         "./dist/frameworks/jquery.js",
         "./dist/date3.global.js",

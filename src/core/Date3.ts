@@ -1,5 +1,5 @@
-import { ISO, formatDate, parseDate } from './format';
-import { compareDay, sameDay } from './calendar';
+import { ISO, formatDate, hasSeconds, parseDate } from './format';
+import { compareDay, sameDay, startOfDay } from './calendar';
 import { messages, type Messages } from '../i18n';
 import type { Date3Detail, Date3Event, Date3Options, PopupView } from '../types';
 import { createPopup } from '../render/popup';
@@ -16,6 +16,7 @@ export const DEFAULTS: Date3Options = {
 
 const FORMATS = { date: 'DD.MM.YYYY', time: 'HH:mm', datetime: 'DD.MM.YYYY HH:mm' } as const;
 const NATIVE: Record<string, string> = { date: ISO.date, time: ISO.time, 'datetime-local': ISO.datetime };
+const NATIVE_MODE: Record<string, Date3Options['mode']> = { time: 'time', 'datetime-local': 'datetime' };
 
 const instances = new WeakMap<Element, Date3>();
 /** Numbers label ids for originals without an id. */
@@ -67,6 +68,7 @@ export class Date3 {
         instances.set(input, this);
         this.input = input;
         this.options = { ...DEFAULTS, ...options };
+        if (!options.mode) this.options.mode = NATIVE_MODE[input.type] ?? 'date';
         const type = input.getAttribute('type');
         this.nativeIso = NATIVE[input.type];
 
@@ -189,19 +191,39 @@ export class Date3 {
     pick(d: Date | null): void {
         if (d && this.isDisabled(d)) return;
         if (d && this.isRange) return this.pickEnd(d);
-        const v = d && this.withTime(d, this.start);
-        this.commit(v, v && this.isRange ? this.end : null, false);
-        this.emit('select', this.detail());
+        const v = d && this.withTime(d, this.selection[0]);
+        if (v && this.waits) this.draft = [v, null];
+        else this.commit(v, null, false);
+        this.emit('select', v && this.waits ? { ...this.detail(), date: new Date(v) } : this.detail());
         if (!v) return this.dismiss(true);
         if (this.options.mode === 'date' && this.options.autoApply) return this.done();
         this.view?.render();
         this.view?.focusActive();
     }
 
-    /** @internal Commits the range waiting for Apply, then closes. */
+    /**
+     * @internal Sets the time of day of one end (0 start, 1 end) of what the popup shows; day also takes t's date.
+     * Commits like a pick, or drafts while a pick waits for Apply; close then applies and closes.
+     */
+    pickTime(t: Date, end: 0 | 1 = 0, close = false, day = false): void {
+        // The end has no day while the first end of a range pick waits for the second.
+        if (end && this.anchor) return;
+        const next = this.selection;
+        const v = new Date(day ? t : (next[end] ?? next[0] ?? startOfDay(new Date())));
+        v.setHours(t.getHours(), this.stepped(new Date(t)).getMinutes(), hasSeconds(this.format) ? t.getSeconds() : 0, 0);
+        next[end] = v;
+        const [a, b] = [next[0] ?? v, this.isRange ? next[1] : null];
+        if (this.waits || this.anchor) this.draft = [a, b];
+        else this.commit(a, b, false);
+        this.emit('select', { ...this.detail(), date: new Date(a), range: this.isRange ? [new Date(a), b && new Date(b)] : null });
+        if (close) return this.waits ? this.apply() : this.done();
+        this.view?.render();
+    }
+
+    /** @internal Commits the pick waiting for Apply, then closes. */
     apply(): void {
         const draft = this.draft;
-        if (draft?.[1]) this.commit(draft[0], draft[1], false);
+        if (draft && (draft[1] || !this.isRange)) this.commit(draft[0], draft[1], false);
         this.done();
     }
 
@@ -220,12 +242,17 @@ export class Date3 {
 
     /** @internal What the popup marks as selected: the draft while picking a range, else the committed value. */
     get selection(): [Date | null, Date | null] {
-        return this.draft ?? (this.isRange ? this.getRange() : [this.getDate(), null]);
+        return this.draft ? [this.draft[0], this.draft[1]] : this.isRange ? this.getRange() : [this.getDate(), null];
     }
 
     /** @internal First end of a range pick that waits for the second. */
     get anchor(): Date | null {
-        return this.draft && !this.draft[1] ? this.draft[0] : null;
+        return this.isRange && this.draft && !this.draft[1] ? this.draft[0] : null;
+    }
+
+    /** @internal Picks wait for Apply: autoApply is off and the value is more than one click (a date picks at once). */
+    get waits(): boolean {
+        return !this.options.autoApply && this.options.mode !== 'date';
     }
 
     /** @internal Closes the popup; refocus returns focus to the display without reopening it. */
@@ -290,7 +317,8 @@ export class Date3 {
         return this.options.mode === 'range' || this.options.mode === 'datetime-range';
     }
 
-    private get format(): string {
+    /** @internal */
+    get format(): string {
         return this.options.format ?? FORMATS[this.kind];
     }
 
@@ -408,16 +436,17 @@ export class Date3 {
     private pickEnd(d: Date): void {
         const anchor = this.anchor;
         if (!anchor) {
-            this.draft = [new Date(d), null];
+            // The first end carries the start time, which the time row may change before the second pick.
+            this.draft = [this.withTime(d, this.start), null];
             this.emit('select', { ...this.detail(), date: new Date(d), range: [new Date(d), null] });
         } else {
             const [a, b] = compareDay(d, anchor) < 0 ? [d, anchor] : [anchor, d];
-            const range: [Date, Date] = [this.withTime(a, this.start), this.withTime(b, this.end)];
-            if (this.options.autoApply) {
+            const range: [Date, Date] = [this.withTime(a, anchor), this.withTime(b, this.end)];
+            if (!this.waits) {
                 this.commit(range[0], range[1], false);
-                return this.done();
-            }
-            this.draft = range;
+                // A datetime range stays open for its times.
+                if (this.kind === 'date') return this.done();
+            } else this.draft = range;
         }
         this.view?.render();
         this.view?.focusActive();
@@ -448,6 +477,12 @@ export class Date3 {
             if (d) return d;
         }
         return null;
+    }
+
+    /** Rounds the minutes down to minuteStep. */
+    private stepped(d: Date): Date {
+        d.setMinutes(d.getMinutes() - (d.getMinutes() % this.options.minuteStep));
+        return d;
     }
 
     private text(d: Date | null, format: string): string {
@@ -547,7 +582,7 @@ export class Date3 {
         if (!quiet) this.shown = raw;
         if (!text) return this.commit(null, null, false);
         const parts = this.isRange ? text.split(this.options.separator) : [text];
-        const dates = parts.map((p) => this.toDate(p.trim()));
+        const dates = parts.map((p) => this.toDate(p.trim())).map((d) => d && this.stepped(d));
         let error = '';
         if (dates.some((d) => !d) || (this.isRange && parts.length !== 2)) error = this.messages.invalid;
         else error = this.check(dates[0]!, dates[1] ?? null);

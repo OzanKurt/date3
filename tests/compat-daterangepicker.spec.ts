@@ -197,4 +197,18 @@ describe('daterangepicker compat', () => {
             delete (document.documentElement as { clientWidth?: number }).clientWidth;
         }
     });
+
+    it('maps timePicker to a datetime range with time rows, step and Apply', () => {
+        mount('<input id="r" value="01/03/2026 08:00 - 02/03/2026 17:30">');
+        const fn = vi.fn();
+        q('#r').daterangepicker({ timePicker: true, timePicker24Hour: true, timePickerIncrement: 30, autoApply: true, locale: { format: 'DD/MM/YYYY HH:mm' } }, fn);
+        el('#r__display').click();
+        expect(document.querySelectorAll('.date3__time')).toHaveLength(2);
+        expect(document.querySelectorAll('.date3__time:first-of-type .date3__col-minutes [role=option]')).toHaveLength(2);
+        click('.date3__time:last-of-type .date3__col-hours [data-value="18"]');
+        expect(q('#r').val()).toBe('01/03/2026 08:00 - 02/03/2026 17:30');
+        click('.date3__apply');
+        expect(q('#r').val()).toBe('01/03/2026 08:00 - 02/03/2026 18:30');
+        expect(fn).toHaveBeenCalledTimes(1);
+    });
 });

@@ -14,4 +14,8 @@ export default {
     momentFormat: dates.momentFormat,
     /** @internal */
     dateObject: dates.dateObject,
+    /** @internal */
+    compatMode: dates.compatMode,
+    /** @internal */
+    plainFooter: dates.plainFooter,
 };

@@ -7,6 +7,8 @@ import { rangeList } from './ranges';
 import { button, el, views, type PopupContext, type View, type ViewName } from './views';
 import './days';
 import './months';
+import './time-digital';
+import './time-dial';
 
 const GAP = 4;
 
@@ -24,10 +26,12 @@ export function createPopup(inst: Date3): PopupView {
     const body = el('div', 'date3__body');
     const footer = el('div', 'date3__footer');
     const today = button('date3__today', m.today);
+    const now = button('date3__now', m.now);
     const clear = button('date3__clear', m.clear);
-    footer.append(today, clear);
-    // Range picks wait for Apply when autoApply is off; Cancel and every other way of closing drop them.
-    const waits = inst.isRange && !inst.options.autoApply;
+    // A single time or datetime fills in the current time instead of today.
+    footer.append(inst.isRange || inst.options.mode === 'date' ? today : now, clear);
+    // Picks wait for Apply when autoApply is off; Cancel and every other way of closing drop them.
+    const waits = inst.waits;
     const cancel = button('date3__cancel', m.cancel);
     const apply = button('date3__apply', m.apply);
     if (waits) footer.append(cancel, apply);
@@ -99,6 +103,7 @@ export function createPopup(inst: Date3): PopupView {
         if (b === clear) return inst.pick(null);
         if (b === apply) return inst.apply();
         if (b === cancel) return inst.dismiss(true);
+        if (b === now) return inst.pickTime(new Date(), 0, inst.options.autoApply, true);
         if (b.dataset.range !== undefined) return inst.preset(b.dataset.range);
         if (b.classList.contains('date3__custom')) return ctx.show('days');
         if (b === today) {

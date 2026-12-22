@@ -1,8 +1,8 @@
 // Helpers shared by the compat layers: jQuery plugin registration, old value shapes and old events.
 import { Date3 } from '../core/Date3';
-import { dateObject, momentFormat, toDate, type MomentLike } from './dates';
+import { compatMode, dateObject, momentFormat, plainFooter, toDate, type MomentLike } from './dates';
 
-export { dateObject, momentFormat, toDate, type MomentLike };
+export { compatMode, dateObject, momentFormat, plainFooter, toDate, type MomentLike };
 
 export interface JQueryCollection extends ArrayLike<Element> {
     trigger(event: unknown, args?: unknown[]): unknown;
