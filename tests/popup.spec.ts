@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { Date3 } from '../src';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Date3, MESSAGES } from '../src';
 import { click, key, make, mount } from './helpers';
 
 afterEach(() => {
@@ -238,5 +238,56 @@ describe('popup', () => {
         click('.date3__title');
         click('.date3__title');
         expect((document.querySelector('.date3__years .date3__title') as HTMLButtonElement).disabled).toBe(true);
+    });
+    it('scrolls the field above the bottom sheet on narrow screens only', () => {
+        const calls: string[] = [];
+        const proto = HTMLElement.prototype as unknown as Record<string, unknown>;
+        const rect = proto.getBoundingClientRect;
+        let fieldBottom = 520;
+        proto.scrollIntoView = function (this: HTMLElement) {
+            calls.push(this.style.scrollMarginBottom);
+        };
+        proto.getBoundingClientRect = function (this: HTMLElement) {
+            const sheet = this.classList.contains('date3__popup');
+            return { top: sheet ? 500 : fieldBottom - 30, bottom: sheet ? 768 : fieldBottom, left: 0, right: 100, width: 100, height: 30 } as DOMRect;
+        };
+        let narrow = true;
+        vi.stubGlobal('matchMedia', (q: string) => ({ matches: narrow && q.includes('max-width') }));
+        try {
+            const d = make({ value: '15.03.2026' });
+            d.open();
+            expect(calls).toEqual([`${window.innerHeight - 500 + 4}px`]);
+            expect(d.display!.style.scrollMarginBottom).toBe('');
+            window.dispatchEvent(new Event('resize'));
+            expect(calls).toHaveLength(2);
+            d.close();
+            fieldBottom = 400;
+            d.open();
+            expect(calls).toHaveLength(2);
+            d.close();
+            fieldBottom = 520;
+            narrow = false;
+            d.open();
+            expect(calls).toHaveLength(2);
+            d.close();
+            window.dispatchEvent(new Event('resize'));
+            expect(calls).toHaveLength(2);
+        } finally {
+            delete proto.scrollIntoView;
+            proto.getBoundingClientRect = rect;
+            vi.unstubAllGlobals();
+        }
+    });
+    it('labels the years paging buttons as twelve years in every locale', () => {
+        for (const locale of ['en', 'tr', 'de', 'fr', 'es'] as const) {
+            const d = make({ value: '15.03.2026', locale });
+            d.open();
+            click('.date3__title');
+            click('.date3__title');
+            const label = (s: string) => document.querySelector(`.date3__years ${s}`)!.getAttribute('aria-label');
+            expect([label('.date3__prev'), label('.date3__next')]).toEqual([MESSAGES[locale].prevYears, MESSAGES[locale].nextYears]);
+            expect(MESSAGES[locale].prevYears).not.toBe(MESSAGES[locale].prevYear);
+            d.destroy();
+        }
     });
 });

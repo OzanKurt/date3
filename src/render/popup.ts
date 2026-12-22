@@ -197,6 +197,22 @@ export function createPopup(inst: Date3): PopupView {
     view = views.get(inst.options.mode === 'time' && views.has('time') ? 'time' : 'days')!(ctx);
     render();
 
+    // The narrow-screen bottom sheet (date3.css) covers the lower viewport: scroll the field into the space above it.
+    // scroll-margin makes every scroll container, a modal's included, leave room for the sheet.
+    const reveal = () => {
+        if (typeof matchMedia !== 'function' || !matchMedia('(max-width: 575.98px)').matches) return;
+        const top = root.getBoundingClientRect().top;
+        if (display.getBoundingClientRect().bottom <= top) return;
+        const s = display.style;
+        const prev = s.scrollMarginBottom;
+        s.scrollMarginBottom = `${window.innerHeight - top + GAP}px`;
+        display.scrollIntoView?.({ block: 'nearest' });
+        s.scrollMarginBottom = prev;
+    };
+    reveal();
+    // A virtual keyboard that resizes the viewport moves the sheet up.
+    on(window, 'resize', reveal);
+
     return {
         root,
         render,

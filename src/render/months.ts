@@ -51,7 +51,7 @@ registerView('years', (ctx) => {
             const first = year - (year % 12);
             const m = inst.messages;
             const root = el('div', 'date3__years');
-            root.append(header(`${first} - ${first + 11}`, m.prevYear, m.nextYear, m.chooseYear));
+            root.append(header(`${first} - ${first + 11}`, m.prevYears, m.nextYears, m.chooseYear));
             // No view above years.
             root.querySelector<HTMLButtonElement>('.date3__title')!.disabled = true;
             const selected = inst.getDate()?.getFullYear();
