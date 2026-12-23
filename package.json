@@ -86,6 +86,7 @@
         "./src/render/months.ts",
         "./src/render/time-digital.ts",
         "./src/render/time-dial.ts",
+        "./src/render/time-clock.ts",
         "./src/element.ts",
         "./dist/element.js",
         "./src/frameworks/jquery.ts",

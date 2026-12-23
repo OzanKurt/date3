@@ -12,7 +12,7 @@ export interface TimeView {
 
 export type TimeUi = (inst: Date3, end: 0 | 1) => TimeView;
 
-/** Time UIs by timeUi; the dial registers itself here. */
+/** Time UIs by timeUi; the dial and the clocks register themselves here. */
 export const timeUis: Partial<Record<Date3['options']['timeUi'], TimeUi>> = {};
 
 export const pad = (n: number) => String(n).padStart(2, '0');
@@ -158,8 +158,9 @@ registerView('days', (ctx) => {
     const { inst } = ctx;
     if (inst.options.mode === 'date' || inst.options.mode === 'range') return inner;
     const range = inst.isRange;
-    // shortcut: range rows always use the digital columns, two dials would not fit; upgrade if a dial range is asked for
-    const times = range ? [digital(inst, 0), digital(inst, 1)] : [ui(inst)(inst, 0)];
+    // shortcut: a dial range uses the digital columns, two dials would not fit; upgrade if a dial range is asked for
+    const row = inst.options.timeUi === 'dial' ? digital : ui(inst);
+    const times = range ? [row(inst, 0), row(inst, 1)] : [ui(inst)(inst, 0)];
     const narrow = !range && typeof matchMedia === 'function' && matchMedia('(max-width: 560px)').matches;
     let tab = 'days';
     return {

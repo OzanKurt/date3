@@ -306,14 +306,20 @@ export class Date3 {
     }
 
     /** @internal Adds a listener that close() removes. */
-    onOpen(target: EventTarget, type: string, fn: (e: Event) => void, capture = false): void {
-        target.addEventListener(type, fn, capture);
-        this.openCleanups.push(() => target.removeEventListener(type, fn, capture));
+    onOpen(target: EventTarget, type: string, fn: (e: Event) => void, opts: boolean | AddEventListenerOptions = false): void {
+        target.addEventListener(type, fn, opts);
+        this.openCleanups.push(() => target.removeEventListener(type, fn, opts));
     }
 
     /** @internal Runs fn on close, for listeners added without onOpen (jQuery events). */
     onOpenCleanup(fn: () => void): void {
         this.openCleanups.push(fn);
+    }
+
+    /** @internal True when no moment from a to b lies between min and max. */
+    outside(a: Date, b: Date): boolean {
+        const { min, max } = this;
+        return (!!min && this.compare(b, min) < 0) || (!!max && this.compare(a, max) > 0);
     }
 
     /** True when a day cannot be picked: outside min/max, a disabled weekday or a disabled date. */

@@ -9,7 +9,7 @@
 import { Date3, DEFAULTS } from './core/Date3';
 import type { Date3Options } from './types';
 
-const OPTIONS = ['mode', 'format', 'submit-format', 'min', 'max', 'locale'] as const;
+const OPTIONS = ['mode', 'format', 'submit-format', 'min', 'max', 'locale', 'time-ui'] as const;
 const PASSTHROUGH = ['name', 'required', 'disabled', 'placeholder'] as const;
 const camel = (s: string): string => s.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
 
@@ -88,7 +88,7 @@ export class Date3Element extends Base {
             this.pass(this.date3.input, name);
             // date3 mirrors disabled and required to the display itself, but not the placeholder.
             if (name === 'placeholder' && this.date3.display) this.date3.display.placeholder = v ?? '';
-        } else this.date3.setOptions({ [camel(name)]: v ?? (name === 'mode' ? DEFAULTS.mode : undefined) });
+        } else this.date3.setOptions({ [camel(name)]: v ?? DEFAULTS[camel(name) as keyof Date3Options] });
     }
 
     private pass(input: HTMLInputElement, name: string): void {

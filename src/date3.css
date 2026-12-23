@@ -335,6 +335,165 @@ input.date3__proxy {
     font-size: 0.875rem;
 }
 
+/* Clock: a number per unit between up and down buttons; lcd draws the numbers as seven-segment digits. */
+.date3__clock {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap; /* a long AM/PM label drops below rather than overflowing */
+    justify-content: center;
+    gap: 0.125rem;
+    font-variant-numeric: tabular-nums;
+}
+.date3__clock-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+.date3__popup .date3__clock-up,
+.date3__popup .date3__clock-down {
+    width: 100%;
+    min-width: 2.75rem;
+    height: 1.5rem;
+    color: var(--d3-muted);
+    font-size: 1rem;
+    line-height: 1;
+}
+.date3__popup .date3__clock-up:disabled,
+.date3__popup .date3__clock-down:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+.date3__clock-unit {
+    min-width: 2.75rem;
+    padding: 0.125rem 0.25rem;
+    border-radius: calc(var(--d3-radius) - 0.125rem);
+    font-size: 2rem;
+    font-weight: 600;
+    line-height: 1.15;
+    text-align: center;
+    cursor: default;
+    user-select: none;
+}
+.date3__clock-unit:focus {
+    outline: none;
+    background: var(--d3-surface-muted);
+    color: var(--d3-primary-500);
+}
+.date3__clock-unit:focus-visible {
+    outline: 2px solid var(--d3-primary-500);
+    outline-offset: -2px;
+}
+.date3__clock-unit[aria-disabled="true"] {
+    opacity: 0.4;
+}
+.date3__clock-colon {
+    padding-bottom: 0.15em;
+    color: var(--d3-muted);
+    font-size: 2rem;
+    font-weight: 600;
+    line-height: 1;
+}
+.date3__popup .date3__clock-ampm {
+    margin-left: 0.375rem;
+}
+.date3__clock--lcd {
+    --d3-seg-on: var(--d3-primary-500);
+    --d3-seg-t: 0.13em;
+    --d3-seg-gap: 0.015em;
+    padding: 0.25rem 0.5rem;
+    border-radius: var(--d3-radius);
+    background: var(--d3-surface-muted);
+}
+.date3__clock--lcd .date3__clock-unit {
+    padding: 0.25rem 0.3rem;
+    font-size: 2.25rem;
+    line-height: 1;
+}
+.date3__clock--lcd .date3__clock-unit:focus {
+    background: var(--d3-surface);
+}
+.date3__seg-number {
+    display: flex;
+    justify-content: center;
+    gap: 0.14em;
+}
+.date3__seg-digit {
+    position: relative;
+    width: 0.55em;
+    height: 1em;
+}
+.date3__seg {
+    position: absolute;
+    background: var(--d3-seg-on);
+    opacity: 0.1;
+}
+.date3__seg.is-on {
+    opacity: 1;
+}
+.date3__seg-a,
+.date3__seg-d,
+.date3__seg-g {
+    left: var(--d3-seg-gap);
+    right: var(--d3-seg-gap);
+    height: var(--d3-seg-t);
+    clip-path: polygon(calc(var(--d3-seg-t) / 2) 0, calc(100% - var(--d3-seg-t) / 2) 0, 100% 50%, calc(100% - var(--d3-seg-t) / 2) 100%, calc(var(--d3-seg-t) / 2) 100%, 0 50%);
+}
+.date3__seg-a {
+    top: 0;
+}
+.date3__seg-g {
+    top: calc(50% - var(--d3-seg-t) / 2);
+}
+.date3__seg-d {
+    bottom: 0;
+}
+.date3__seg-b,
+.date3__seg-c,
+.date3__seg-e,
+.date3__seg-f {
+    width: var(--d3-seg-t);
+    height: calc(50% - 2 * var(--d3-seg-gap));
+    clip-path: polygon(50% 0, 100% calc(var(--d3-seg-t) / 2), 100% calc(100% - var(--d3-seg-t) / 2), 50% 100%, 0 calc(100% - var(--d3-seg-t) / 2), 0 calc(var(--d3-seg-t) / 2));
+}
+.date3__seg-b,
+.date3__seg-f {
+    top: var(--d3-seg-gap);
+}
+.date3__seg-c,
+.date3__seg-e {
+    top: calc(50% + var(--d3-seg-gap));
+}
+.date3__seg-b,
+.date3__seg-c {
+    right: 0;
+}
+.date3__seg-e,
+.date3__seg-f {
+    left: 0;
+}
+.date3__clock--lcd .date3__clock-colon {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3em;
+    padding: 0;
+    font-size: 2.25rem;
+}
+.date3__clock--lcd .date3__clock-colon::before,
+.date3__clock--lcd .date3__clock-colon::after {
+    content: "";
+    width: var(--d3-seg-t);
+    height: var(--d3-seg-t);
+    border-radius: 1px;
+    background: var(--d3-seg-on);
+}
+.date3__popup .date3__clock--lcd .date3__clock-ampm {
+    border-color: var(--d3-seg-on);
+    color: var(--d3-seg-on);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
 /* Datetime: days and time side by side; below 560px the view renders tabs instead. */
 .date3__popup:has(.date3__datetime) {
     width: auto;

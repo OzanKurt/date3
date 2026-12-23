@@ -9,6 +9,7 @@ import './days';
 import './months';
 import './time-digital';
 import './time-dial';
+import './time-clock';
 
 const GAP = 4;
 

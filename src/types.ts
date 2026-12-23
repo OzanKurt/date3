@@ -25,8 +25,8 @@ export interface Date3Options {
     enabledHours?: number[];
     /** Minute increment of the time picker. */
     minuteStep: number;
-    /** Time picker style. */
-    timeUi: 'dial' | 'digital';
+    /** Time picker style: scrolling columns, a clock face, a digital clock with up and down buttons, or the same as seven-segment digits. */
+    timeUi: 'digital' | 'dial' | 'clock' | 'lcd';
     /** Text between start and end of a range. */
     separator: string;
     /** Second input that stores the range end instead of joining both into one value. */
