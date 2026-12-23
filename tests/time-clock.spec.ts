@@ -243,3 +243,104 @@ describe('clock time UI', () => {
         expect([select.mock.calls.length, d.input.value]).toEqual([0, '10:00']);
     });
 });
+
+describe('clock time UI: review fixes', () => {
+    it('never commits a value outside min and max when the hour changes with minuteStep', () => {
+        const d = make({ mode: 'time', timeUi: 'clock', minuteStep: 15, min: '09:50', value: '10:00' });
+        d.open();
+        // 09 has no 15-minute step at or after 09:50: skipped, and 08 and earlier are below min.
+        press('hours', 'ArrowDown');
+        expect(d.input.value).toBe('23:00');
+        press('hours', 'Home');
+        expect(d.input.value).toBe('10:00');
+        d.close();
+        const e = make({ mode: 'time', timeUi: 'clock', minuteStep: 15, min: '09:20', max: '17:40', value: '10:00' });
+        e.open();
+        press('hours', 'ArrowDown');
+        expect(e.input.value).toBe('09:30');
+        press('hours', 'End');
+        expect(e.input.value).toBe('17:30');
+        press('minutes', 'End');
+        expect(e.input.value).toBe('17:30');
+    });
+
+    it('adds up small wheel deltas and leaves Ctrl+wheel to the browser', () => {
+        const d = make({ mode: 'time', timeUi: 'clock', value: '10:20' });
+        d.open();
+        for (let i = 0; i < 20; i++) wheel(unit('minutes'), -4);
+        expect(d.input.value).toBe('10:21');
+        const zoom = new WheelEvent('wheel', { deltaY: -100, ctrlKey: true, bubbles: true, cancelable: true });
+        unit('minutes').dispatchEvent(zoom);
+        expect([d.input.value, zoom.defaultPrevented]).toEqual(['10:21', false]);
+        unit('minutes').dispatchEvent(new WheelEvent('wheel', { deltaY: 3, deltaMode: 1, bubbles: true, cancelable: true }));
+        expect(d.input.value).toBe('10:20');
+    });
+
+    it('does not pull focus into the popup on a wheel step', () => {
+        const d = make({ mode: 'time', timeUi: 'clock', value: '10:20' });
+        d.open();
+        d.display!.focus();
+        wheel(unit('hours'), -100);
+        expect([d.input.value, document.activeElement]).toEqual(['11:20', d.display]);
+    });
+
+    it('types 12-hour values and disables a half with no enabled hour', () => {
+        const d = make({ mode: 'time', timeUi: 'clock', format: 'hh:mm A', value: '03:00 PM' });
+        d.open();
+        press('hours', '1', '1');
+        expect(d.input.value).toBe('11:00 PM');
+        press('hours', '0', '5');
+        expect(d.input.value).toBe('05:00 PM');
+        press('hours', '1', '2');
+        expect([d.input.value, d.getDate()!.getHours()]).toEqual(['12:00 PM', 12]);
+        expect(document.querySelector('.date3__clock-ampm')!.getAttribute('aria-label')).toBe('PM, AM/PM');
+        d.close();
+        const e = make({ mode: 'time', timeUi: 'clock', format: 'hh:mm A', enabledHours: [9, 10, 11], value: '10:00 AM' });
+        e.open();
+        expect(document.querySelector<HTMLButtonElement>('.date3__clock-ampm')!.disabled).toBe(true);
+    });
+
+    it('steps past the hour a DST spring-forward skips', () => {
+        const d = make({ mode: 'datetime', timeUi: 'clock', value: '29.03.2026 03:00' });
+        d.open();
+        press('hours', 'ArrowDown');
+        expect(d.input.value).toBe('29.03.2026 01:00');
+    });
+
+    it('drops typed digits when focus leaves the unit, and leaves modified keys alone', () => {
+        const d = make({ mode: 'time', timeUi: 'clock', value: '10:20' });
+        d.open();
+        unit('hours').focus();
+        press('hours', '1');
+        unit('minutes').focus();
+        unit('hours').focus();
+        press('hours', '5');
+        expect(d.input.value).toBe('05:20');
+        const e = new KeyboardEvent('keydown', { key: 'ArrowUp', ctrlKey: true, bubbles: true, cancelable: true });
+        unit('hours').dispatchEvent(e);
+        expect([d.input.value, e.defaultPrevented]).toEqual(['05:20', false]);
+    });
+
+    it('updates units in place and keeps focus on the button or unit used', () => {
+        const d = make({ mode: 'time', timeUi: 'lcd', value: '10:20' });
+        d.open();
+        const hours = unit('hours');
+        hours.focus();
+        press('hours', 'ArrowUp');
+        expect([unit('hours'), document.activeElement, hours.getAttribute('aria-valuenow')]).toEqual([hours, hours, '11']);
+        expect(hours.querySelectorAll('.date3__seg-digit')[1]!.querySelectorAll('.is-on')).toHaveLength(2);
+        click('.date3__clock-up[data-unit=minutes]');
+        expect([d.input.value, document.activeElement]).toEqual(['11:21', document.querySelector('.date3__clock-up[data-unit=minutes]')]);
+    });
+
+    it('shows an off-step minute as it is and steps onto the steps', () => {
+        const d = make({ mode: 'time', timeUi: 'clock', minuteStep: 15, value: '10:07' });
+        d.open();
+        expect(unit('minutes').textContent).toBe('07');
+        press('minutes', 'ArrowDown');
+        expect(d.input.value).toBe('10:00');
+        d.setDate('10:07');
+        press('minutes', 'ArrowUp');
+        expect(d.input.value).toBe('10:15');
+    });
+});

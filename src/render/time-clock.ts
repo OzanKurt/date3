@@ -14,6 +14,14 @@ function digit(n: string): HTMLElement {
     return d;
 }
 
+/** Updates a to look like b, keeping a's nodes where the structure matches, so focus inside never leaves. */
+function morph(a: Element, b: Element): void {
+    for (const { name } of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
+    for (const { name, value } of [...b.attributes]) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
+    if (b.children.length && a.children.length === b.children.length) [...a.children].forEach((c, i) => morph(c, b.children[i]!));
+    else if (!a.isEqualNode(b)) a.replaceChildren(...b.childNodes);
+}
+
 /**
  * Digital clock: a number per part of the format with up and down buttons, and AM/PM for 12-hour formats.
  * Arrows step by one (minutes by minuteStep), PageUp/PageDown by ten minutes or seconds (an hour for hours),
@@ -24,6 +32,11 @@ const clock = (lcd: boolean): TimeUi => (inst, end) => {
     /** Digits typed into the focused unit so far, like a native time input. */
     let typed = '';
     let typedIn = '';
+    /** Set while a pick re-renders, so the focus moves it causes do not count as leaving a unit. */
+    let picking = false;
+    /** Wheel distance in pixels not yet turned into a step. */
+    let wheel = 0;
+    const spinOf = (unit: Unit) => `[role=spinbutton][data-unit=${unit}]`;
 
     /** The shown value with its hour, minute or second set, seconds dropped when the format has none. */
     const at = (unit: Unit, n: number, from = shown(inst, end)) => {
@@ -33,14 +46,15 @@ const clock = (lcd: boolean): TimeUi => (inst, end) => {
         else t.setSeconds(n);
         return t;
     };
-    /** True when no second of a value of this unit lies inside min and max, or its hour is not enabled. */
-    const off = (unit: Unit, n: number, from?: Date) => {
+    /**
+     * True when no second of a value of this unit lies inside min and max. An hour is off when it is not enabled,
+     * does not exist on the day (a DST gap), or has no stepped minute inside min and max.
+     */
+    const off = (unit: Unit, n: number, from?: Date): boolean => {
         const a = at(unit, n, from);
-        if (unit === 'hours' && hourOff(inst, n)) return true;
-        if (unit !== 'seconds') a.setSeconds(0);
-        if (unit === 'hours') a.setMinutes(0);
-        const b = new Date(a.getTime() + (unit === 'hours' ? 3599e3 : unit === 'minutes' ? 59e3 : 0));
-        return inst.outside(a, b);
+        if (unit === 'hours') return hourOff(inst, n) || a.getHours() !== n || values('minutes').every((mm) => off('minutes', mm, a));
+        if (unit === 'minutes') a.setSeconds(0);
+        return inst.outside(a, new Date(a.getTime() + (unit === 'minutes' ? 59e3 : 0)));
     };
     /** Values of a unit in stepping order; 12-hour hours run 1 to 12 within the shown half of the day. */
     const values = (unit: Unit, from = shown(inst, end)): number[] => {
@@ -77,7 +91,8 @@ const clock = (lcd: boolean): TimeUi => (inst, end) => {
                 colon.setAttribute('aria-hidden', 'true');
             }
             const label = m[unit];
-            const n = current(unit, v);
+            // An off-step minute (set from outside) shows as it is; stepping moves it onto the steps.
+            const n = unit === 'minutes' ? v.getMinutes() : current(unit, v);
             const shownN = unit === 'hours' && twelve ? n % 12 || 12 : n;
             const none = values(unit).every((x) => off(unit, x));
             const col = wrap.appendChild(el('div', 'date3__clock-col'));
@@ -108,28 +123,38 @@ const clock = (lcd: boolean): TimeUi => (inst, end) => {
             col.append(up, spin, down);
         });
         if (twelve) {
-            const toggle = wrap.appendChild(button('date3__ampm date3__clock-ampm', pm ? m.pm : m.am, `${m.am}/${m.pm}`));
+            const toggle = wrap.appendChild(button('date3__ampm date3__clock-ampm', pm ? m.pm : m.am, `${pm ? m.pm : m.am}, ${m.am}/${m.pm}`));
             const other = at('hours', (v.getHours() + 12) % 24);
             toggle.disabled = values('hours', other).every((h) => off('hours', h));
         }
-        root.replaceChildren(wrap);
+        // Same shape: update in place, so the focused unit stays the same node and is not announced afresh.
+        const old = root.firstElementChild;
+        if (old?.className === wrap.className && old.children.length === wrap.children.length) morph(old, wrap);
+        else root.replaceChildren(wrap);
     }
 
-    /** Picks t and keeps focus on the unit (or the toggle) that changed it. */
-    function pick(t: Date, focus: string, close = false): void {
-        // pickTime has re-rendered the popup, this view included.
-        inst.pickTime(fit(t), end, close);
-        if (root.isConnected) root.querySelector<HTMLElement>(focus)?.focus();
+    /** Picks t; focus (a selector) moves to the control that changed it, null leaves focus alone. */
+    function pick(t: Date, focus: string | null, close = false): void {
+        picking = true;
+        try {
+            // pickTime has re-rendered the popup, this view included.
+            inst.pickTime(fit(t), end, close);
+            if (focus && root.isConnected) root.querySelector<HTMLElement>(focus)?.focus();
+        } finally {
+            picking = false;
+        }
     }
 
     /** Moves a unit by count enabled-or-not positions, then on to the next enabled value; wraps around. */
-    function step(unit: Unit, dir: number, count = 1): void {
+    function step(unit: Unit, dir: number, count = 1, focus: string | null = spinOf(unit)): void {
         const list = values(unit);
         const len = list.length;
         let i = list.indexOf(current(unit));
+        // Down from an off-step minute lands on the step below it first.
+        if (dir < 0 && unit === 'minutes' && shown(inst, end).getMinutes() !== list[i]) i++;
         for (let n = 0; n < len; n++) {
             i = (((i + dir * (n ? 1 : count)) % len) + len) % len;
-            if (!off(unit, list[i]!)) return pick(at(unit, list[i]!), `[role=spinbutton][data-unit=${unit}]`);
+            if (!off(unit, list[i]!)) return pick(at(unit, list[i]!), focus);
         }
     }
 
@@ -144,7 +169,7 @@ const clock = (lcd: boolean): TimeUi => (inst, end) => {
         if (typed.length > 1 || n * 10 > max) typed = '';
         if (twelve ? n < 1 || n > 12 : n > max) return;
         const h = twelve ? (n % 12) + (shown(inst, end).getHours() >= 12 ? 12 : 0) : n;
-        if (!off(unit, h)) pick(at(unit, h), `[role=spinbutton][data-unit=${unit}]`);
+        if (!off(unit, h)) pick(at(unit, h), spinOf(unit));
     }
 
     inst.onOpen(root, 'click', (e) => {
@@ -153,7 +178,8 @@ const clock = (lcd: boolean): TimeUi => (inst, end) => {
         e.stopPropagation();
         typed = '';
         if (b.disabled) return;
-        if (b.dataset.unit) return step(b.dataset.unit as Unit, +b.dataset.dir!);
+        // The button keeps focus, so a screen reader user can press it again.
+        if (b.dataset.unit) return step(b.dataset.unit as Unit, +b.dataset.dir!, 1, `.${b.classList[0]}[data-unit=${b.dataset.unit}]`);
         // AM/PM: the same hour in the other half, or that half's first enabled hour.
         const t = at('hours', (shown(inst, end).getHours() + 12) % 24);
         const h = off('hours', t.getHours()) ? values('hours', t).find((x) => !off('hours', x)) : t.getHours();
@@ -162,7 +188,8 @@ const clock = (lcd: boolean): TimeUi => (inst, end) => {
     inst.onOpen(root, 'keydown', (e) => {
         const k = e as KeyboardEvent;
         const spin = (k.target as Element).closest<HTMLElement>('[role=spinbutton]');
-        if (!spin) return;
+        // Shortcuts with a modifier belong to the browser.
+        if (!spin || k.ctrlKey || k.metaKey || k.altKey) return;
         const unit = spin.dataset.unit as Unit;
         const page = unit === 'hours' ? 1 : Math.max(1, Math.round(10 / (unit === 'minutes' ? inst.options.minuteStep : 1)));
         const moves: Record<string, [number, number]> = { ArrowUp: [1, 1], ArrowDown: [-1, 1], PageUp: [1, page], PageDown: [-1, page] };
@@ -179,23 +206,33 @@ const clock = (lcd: boolean): TimeUi => (inst, end) => {
             } else if (moves[k.key]) step(unit, ...moves[k.key]!);
             else {
                 const ok = values(unit).filter((n) => !off(unit, n));
-                pick(at(unit, k.key === 'Home' ? ok[0]! : ok[ok.length - 1]!), `[role=spinbutton][data-unit=${unit}]`);
+                pick(at(unit, k.key === 'Home' ? ok[0]! : ok[ok.length - 1]!), spinOf(unit));
             }
         } else return;
         k.preventDefault();
         k.stopPropagation();
     });
-    // Not passive: the wheel steps the unit instead of scrolling the page.
+    // Leaving a unit drops its typed digits, as a native time input does.
+    inst.onOpen(root, 'focusout', () => picking || (typed = ''));
+    // Not passive: the wheel steps the unit instead of scrolling the page. Ctrl or Cmd with the wheel zooms.
     inst.onOpen(
         root,
         'wheel',
         (e) => {
             const w = e as WheelEvent;
             const unit = (w.target as Element).closest<HTMLElement>('.date3__clock-col')?.querySelector<HTMLElement>('[role=spinbutton]');
-            if (!unit || !w.deltaY) return;
+            if (!unit || !w.deltaY || w.ctrlKey || w.metaKey) return;
             w.preventDefault();
             typed = '';
-            if (!unit.hasAttribute('aria-disabled')) step(unit.dataset.unit as Unit, w.deltaY < 0 ? 1 : -1);
+            // Lines and pages to pixels; a trackpad's stream of small deltas adds up to one step per 50px.
+            const px = w.deltaY * (w.deltaMode === 1 ? 20 : w.deltaMode === 2 ? 400 : 1);
+            wheel = Math.sign(wheel) === Math.sign(px) ? wheel + px : px;
+            if (Math.abs(wheel) < 50) return;
+            const dir = wheel < 0 ? 1 : -1;
+            wheel = 0;
+            const name = unit.dataset.unit as Unit;
+            // Scrolling over the popup does not pull focus out of the field.
+            if (!unit.hasAttribute('aria-disabled')) step(name, dir, 1, root.contains(document.activeElement) ? spinOf(name) : null);
         },
         { passive: false },
     );

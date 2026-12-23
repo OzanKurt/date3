@@ -493,6 +493,18 @@ input.date3__proxy {
     letter-spacing: 0.08em;
     text-transform: uppercase;
 }
+/* Forced colors drop backgrounds: draw the segments and colon dots in the system text colour instead. */
+@media (forced-colors: active) {
+    .date3__seg,
+    .date3__clock--lcd .date3__clock-colon::before,
+    .date3__clock--lcd .date3__clock-colon::after {
+        forced-color-adjust: none;
+        background: CanvasText;
+    }
+    .date3__clock-unit:focus {
+        outline: 2px solid Highlight;
+    }
+}
 
 /* Datetime: days and time side by side; below 560px the view renders tabs instead. */
 .date3__popup:has(.date3__datetime) {

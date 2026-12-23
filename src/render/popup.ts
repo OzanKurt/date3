@@ -59,7 +59,9 @@ export function createPopup(inst: Date3): PopupView {
     };
 
     function render(): void {
-        body.replaceChildren(view.render());
+        const node = view.render();
+        // A view that keeps its root (the time view) updates it in place; re-inserting it would drop focus.
+        if (body.firstChild !== node) body.replaceChildren(node);
         if (presets) {
             const list = rangeList(inst);
             if (ranges) ranges.replaceWith(list);
