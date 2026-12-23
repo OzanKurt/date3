@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>date3 showcase</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="../src/date3.css">
+    <style>
+        /*
+         * A booking form with one field per feature. Nothing here styles date3
+         * except ?scheme=dark, which only sets the --color-* tokens date3
+         * reads, as the README describes.
+         */
+        :root {
+            color-scheme: light;
+            --bg: #f3f4f6;
+            --card: #ffffff;
+            --text: #111827;
+            --muted: #6b7280;
+            --line: #e5e7eb;
+        }
+
+        :root[data-scheme="dark"] {
+            color-scheme: dark;
+            --bg: #0f1115;
+            --card: #171a21;
+            --text: #e5e7eb;
+            --muted: #9ca3af;
+            --line: #272b35;
+
+            --color-surface: #1d212a;
+            --color-surface-muted: #262b36;
+            --color-content: #e5e7eb;
+            --color-muted: #9ca3af;
+            --color-border: #323846;
+            --color-primary-500: #7c9cff;
+            --color-on-primary: #0f1115;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            /* Room below the last field, so every popup opens downwards. */
+            min-height: 100vh;
+            background: var(--bg);
+            color: var(--text);
+            font: 400 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+        }
+
+        main { width: 880px; margin: 40px auto; display: grid; gap: 20px; }
+        h1 { margin: 0; font-size: 22px; font-weight: 600; }
+
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+
+        .field { display: grid; gap: 8px; padding: 18px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+        .field.wide { grid-column: 1 / -1; }
+        .field label { font-weight: 600; font-size: 13px; }
+        .field input { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); font: inherit; }
+    </style>
+</head>
+<body>
+    <main>
+        <h1>New booking</h1>
+
+        <div class="grid">
+            <div class="field wide" id="field-stay">
+                <label for="stay">Stay</label>
+                <input id="stay" name="stay">
+            </div>
+
+            <div class="field" id="field-arrival">
+                <label for="arrival">Arrival date</label>
+                <input id="arrival" name="arrival">
+            </div>
+
+            <div class="field" id="field-checkin">
+                <label for="checkin">Check-in time</label>
+                <input id="checkin" name="checkin">
+            </div>
+
+            <div class="field" id="field-pickup">
+                <label for="pickup">Airport pickup</label>
+                <input id="pickup" name="pickup">
+            </div>
+
+            <div class="field" id="field-teslim">
+                <label for="teslim">Teslim tarihi</label>
+                <input id="teslim" name="teslim">
+            </div>
+
+            <div class="field wide" id="field-blackout">
+                <label for="blackout">Maintenance window</label>
+                <input id="blackout" name="blackout">
+            </div>
+        </div>
+    </main>
+    <script src="../dist/date3.global.js"></script>
+    <script src="./showcase.js"></script>
+</body>
+</html>

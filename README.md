@@ -9,6 +9,10 @@ Date, time and range picker on a plain `<input>`. Zero runtime dependencies, no 
 - **Accessible**: WAI-ARIA date picker dialog, keyboard navigation, localized messages (en, tr, de, fr, es), works in Bootstrap 4 and 5 modals.
 - **Agent friendly**: see [skills/date3/SKILL.md](skills/date3/SKILL.md).
 
+![A Stay field with a range from 13 to 16 March 2026, open on a preset sidebar with Long weekend highlighted next to March and April side by side.](docs/images/range-presets.png)
+
+Every image in this README is captured from `examples/showcase.html` with `npm run screenshots`.
+
 ## Install
 
 ```bash
@@ -50,6 +54,8 @@ $('#due').date3('instance');
 $('#due').date3('destroy');
 ```
 
+![An Arrival date field open on a March 2026 calendar with the 13th selected and Today and Clear below.](docs/images/date.png)
+
 ## Value model
 
 - date3 turns the original input into `type="hidden"` and inserts a visible display input after it. The original holds the stored value; the display shows `format`.
@@ -90,6 +96,12 @@ $('#due').date3('destroy');
 Data attributes use the same names: `data-date3-submit-format`, `data-date3-disabled-days-of-week="0,6"`, `data-date3-disabled-dates="2026-01-01,2026-04-23"`. `ranges` needs the JSON form.
 
 With `autoApply: true` a dial or digital time interaction commits, and fires `change`, twice (hour, then minute). Use `autoApply: false` when one commit matters.
+
+![A Check-in time field with a clock face whose hand points at 14 on the inner ring, and 14:30 underneath: `timeUi: 'dial'`.](docs/images/time-dial.png)
+
+![An Airport pickup field with a March 2026 calendar beside digital hour and minute columns set to 11:45, and Now, Clear, Cancel and Apply below.](docs/images/datetime.png)
+
+![A Turkish field reading 18 Mart 2026, Çarşamba, with Turkish month and weekday names and struck-through weekends.](docs/images/turkish.png)
 
 ## Instance and events
 
@@ -175,6 +187,8 @@ A Livewire morph strips the picker's DOM, so a date3 field needs `wire:ignore`. 
 
 Themes `bootstrap4`, `bootstrap5` and `tailwind` load after the base CSS. Without one, date3 follows the host's `--color-*` tokens and `color-scheme`; `--date3-surface`, `--date3-content`, `--date3-primary`, `--date3-border`, `--date3-radius` and friends override single values. Classes are `date3__*`.
 
+![A two-month range from 9 to 26 March 2026 in a dark scheme set only through the `--color-*` tokens.](docs/images/dark.png)
+
 ## Privacy
 
 No CDN, no external service, no request of any kind from the library. Serve its files from your own domain.
@@ -184,6 +198,7 @@ No CDN, no external service, no request of any kind from the library. Serve its 
 ```bash
 npm test          # vitest (jsdom)
 npm run typecheck
+npm run screenshots  # recapture docs/images/ from the showcase (build first)
 npm run build     # tsup, Angular ngc, assets, size report; also refreshes ../laravel-date3/resources/dist if checked out there
 ```
 
