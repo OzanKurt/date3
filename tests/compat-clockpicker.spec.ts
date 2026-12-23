@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import $ from 'jquery';
 import { Date3 } from '../src';
 import { clockpicker, install } from '../src/compat/clockpicker';
-import { click, mount } from './helpers';
+import { click, key, mount } from './helpers';
 
 install($);
 // The plugin is added at runtime; jQuery's types do not know it.
@@ -115,5 +115,29 @@ describe('clockpicker compat', () => {
         expect([popup(), el('#c').value]).toEqual([null, '09:15']);
         clockpicker('.clockpicker', 'remove');
         expect(Date3.get(el('#c'))).toBeUndefined();
+    });
+
+    it('uses the clock UI from the date3-only ui option', () => {
+        mount('<input id="c">');
+        q('#c').clockpicker({ ui: 'clock' }).clockpicker('show');
+        expect([inst('#c').options.timeUi, document.querySelectorAll('[role=spinbutton]').length]).toEqual(['clock', 2]);
+    });
+
+    it('ignores autoclose for a non-dial ui: Done stays and is the only write', () => {
+        mount('<input id="c">');
+        const fn = vi.fn();
+        q('#c').clockpicker({ ui: 'lcd', autoclose: true }).on('change', fn).clockpicker('show');
+        expect([inst('#c').options.timeUi, inst('#c').options.autoApply, el<HTMLElement>('.date3__apply').textContent]).toEqual(['lcd', false, 'Done']);
+        key(el<HTMLElement>('[role=spinbutton][data-unit=hours]'), 'ArrowUp');
+        key(el<HTMLElement>('[role=spinbutton][data-unit=minutes]'), 'ArrowUp');
+        expect([q('#c').val(), fn.mock.calls.length, popup()]).toEqual(['', 0, expect.anything()]);
+        click('.date3__apply');
+        expect([q('#c').val(), fn.mock.calls.length, popup()]).toEqual(['01:01', 1, null]);
+    });
+
+    it('reads ui from a data attribute', () => {
+        mount('<input id="c" data-ui="clock">');
+        clockpicker('#c');
+        expect(inst('#c').options.timeUi).toBe('clock');
     });
 });

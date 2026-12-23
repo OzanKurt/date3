@@ -1,7 +1,7 @@
 /**
  * clockpicker compat: `$('#c').clockpicker({ autoclose: true })` and `clockpicker(el, ...)`.
  *
- * A dial that posts `HH:mm`, or `hh:mmA` with `twelvehour`; the field gets a native `change` from the core.
+ * A dial (or the `ui` date3 adds) that posts `HH:mm`, or `hh:mmA` with `twelvehour`; the field gets a native `change` from the core.
  */
 import type { Date3Options } from '../types';
 import { parseDate } from '../core/format';
@@ -17,6 +17,8 @@ export interface ClockpickerOptions {
     default?: string;
     placement?: 'top' | 'bottom' | 'left' | 'right';
     align?: 'top' | 'bottom' | 'left' | 'right';
+    /** date3 only: the time UI. Only the dial completes a pick by itself, so the others ignore autoclose and keep Done. */
+    ui?: 'dial' | 'digital' | 'clock' | 'lcd';
 }
 
 const fields = bindings();
@@ -32,10 +34,11 @@ function create(target: Element, call: ClockpickerOptions) {
         // The old plugin reads the target's data attributes; the call beats them.
         const o: ClockpickerOptions = { ...plugin.defaults, ...anchor.dataset, ...call };
         start = o.default;
-        autoclose = on(o.autoclose);
+        const ui = o.ui || 'dial';
+        autoclose = ui === 'dial' && on(o.autoclose);
         const options: Partial<Date3Options> = {
             mode: 'time',
-            timeUi: 'dial',
+            timeUi: ui,
             format: on(o.twelvehour) ? 'hh:mmA' : 'HH:mm',
             // The old plugin writes once: on Done, or with autoclose when the minute is picked.
             autoApply: false,
