@@ -36,6 +36,7 @@ const clock = (lcd: boolean): TimeUi => (inst, end) => {
     let picking = false;
     /** Wheel distance in pixels not yet turned into a step. */
     let wheel = 0;
+    let wheelUnit = '';
     const spinOf = (unit: Unit) => `[role=spinbutton][data-unit=${unit}]`;
 
     /** The shown value with its hour, minute or second set, seconds dropped when the format has none. */
@@ -54,7 +55,8 @@ const clock = (lcd: boolean): TimeUi => (inst, end) => {
         const a = at(unit, n, from);
         if (unit === 'hours') return hourOff(inst, n) || a.getHours() !== n || values('minutes').every((mm) => off('minutes', mm, a));
         if (unit === 'minutes') a.setSeconds(0);
-        return inst.outside(a, new Date(a.getTime() + (unit === 'minutes' ? 59e3 : 0)));
+        // Without seconds in the format a minute commits at :00, so only that second counts.
+        return inst.outside(a, new Date(a.getTime() + (unit === 'minutes' && hasSeconds(inst.format) ? 59e3 : 0)));
     };
     /** Values of a unit in stepping order; 12-hour hours run 1 to 12 within the shown half of the day. */
     const values = (unit: Unit, from = shown(inst, end)): number[] => {
@@ -68,6 +70,9 @@ const clock = (lcd: boolean): TimeUi => (inst, end) => {
         unit === 'hours' ? v.getHours() : unit === 'seconds' ? v.getSeconds() : v.getMinutes() - (v.getMinutes() % inst.options.minuteStep);
     /** Moves the hour's minutes and seconds into min and max when the new hour cuts them off. */
     function fit(t: Date): Date {
+        // Checked as pickTime commits it: minutes on the step, no seconds without them in the format.
+        t = at('minutes', current('minutes', t), t);
+        if (!hasSeconds(inst.format)) t.setSeconds(0);
         for (const unit of ['minutes', 'seconds'] as const) {
             if (unit === 'seconds' && !hasSeconds(inst.format)) break;
             if (!off(unit, current(unit, t), t)) continue;
@@ -226,13 +231,24 @@ const clock = (lcd: boolean): TimeUi => (inst, end) => {
             typed = '';
             // Lines and pages to pixels; a trackpad's stream of small deltas adds up to one step per 50px.
             const px = w.deltaY * (w.deltaMode === 1 ? 20 : w.deltaMode === 2 ? 400 : 1);
-            wheel = Math.sign(wheel) === Math.sign(px) ? wheel + px : px;
-            if (Math.abs(wheel) < 50) return;
+            const name = unit.dataset.unit as Unit;
+            // A partial delta does not carry over to another unit, nor to the other direction.
+            wheel = wheelUnit === name && Math.sign(wheel) === Math.sign(px) ? wheel + px : px;
+            wheelUnit = name;
+            if (Math.abs(wheel) < 50 || unit.hasAttribute('aria-disabled')) return;
             const dir = wheel < 0 ? 1 : -1;
             wheel = 0;
-            const name = unit.dataset.unit as Unit;
-            // Scrolling over the popup does not pull focus out of the field.
-            if (!unit.hasAttribute('aria-disabled')) step(name, dir, 1, root.contains(document.activeElement) ? spinOf(name) : null);
+            // Scrolling over the popup does not pull focus out of the field, nor drop focus that was in the popup.
+            const had = document.activeElement as HTMLElement | null;
+            const popup = root.closest('.date3__popup');
+            const mine = root.contains(had);
+            const inside = !!had && !!popup?.contains(had);
+            step(name, dir, 1, mine ? spinOf(name) : null);
+            if (mine || !inside || !had || !popup || document.activeElement === had) return;
+            // The re-render replaced or re-inserted it: the same node if still there, else the same day, else this unit.
+            const day = had.dataset.date;
+            const same = had.isConnected ? had : day ? popup.querySelector<HTMLElement>(`[data-date="${day}"]`) : null;
+            (same ?? root.querySelector<HTMLElement>(spinOf(name)))?.focus();
         },
         { passive: false },
     );

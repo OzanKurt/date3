@@ -344,3 +344,41 @@ describe('clock time UI: review fixes', () => {
         expect(d.input.value).toBe('10:15');
     });
 });
+
+describe('clock time UI: re-review fixes', () => {
+    it('keeps focus in the popup after a wheel step in datetime mode', () => {
+        const d = make({ mode: 'datetime', timeUi: 'clock', value: '15.03.2026 10:00' });
+        d.open();
+        document.querySelector<HTMLElement>('[data-date="2026-03-15"]')!.focus();
+        wheel(unit('hours'), -100);
+        const active = document.activeElement as HTMLElement;
+        expect([d.input.value, active.dataset.date, active.isConnected]).toEqual(['15.03.2026 11:00', '2026-03-15', true]);
+    });
+
+    it('keeps focus on the other end of a datetime range after a wheel step', () => {
+        const d = make({ mode: 'datetime-range', timeUi: 'clock', value: '01.03.2026 08:00 - 02.03.2026 17:30' });
+        d.open();
+        const [start, endRoot] = document.querySelectorAll<HTMLElement>('.date3__time');
+        unit('minutes', start).focus();
+        wheel(unit('hours', endRoot), -100);
+        expect(d.input.value).toBe('01.03.2026 08:00 - 02.03.2026 18:30');
+        expect(document.activeElement).toBe(unit('minutes', document.querySelectorAll('.date3__time')[0]!));
+    });
+
+    it('snaps seconds into min after the minute steps down', () => {
+        const d = make({ mode: 'time', timeUi: 'clock', format: 'HH:mm:ss', minuteStep: 15, min: '10:00:30', value: '11:07:00' });
+        d.open();
+        press('hours', 'ArrowDown');
+        expect(d.input.value).toBe('10:00:30');
+    });
+
+    it('does not carry a partial wheel delta to another unit', () => {
+        const d = make({ mode: 'time', timeUi: 'clock', value: '10:20' });
+        d.open();
+        wheel(unit('hours'), -40);
+        wheel(unit('minutes'), -10);
+        expect(d.input.value).toBe('10:20');
+        wheel(unit('minutes'), -40);
+        expect(d.input.value).toBe('10:21');
+    });
+});
