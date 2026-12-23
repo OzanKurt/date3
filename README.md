@@ -2,7 +2,7 @@
 
 Date, time and range picker on a plain `<input>`. Zero runtime dependencies, no moment, no third-party requests.
 
-- **Five modes**: `date`, `time`, `datetime`, `range`, `datetime-range`; a dial or digital time picker; preset ranges; two months side by side on wide screens and a bottom sheet on narrow ones.
+- **Five modes**: `date`, `time`, `datetime`, `range`, `datetime-range`; a digital, dial, clock or seven-segment time picker; preset ranges; two months side by side on wide screens and a bottom sheet on narrow ones.
 - **The server gets what it got before**: the original input keeps the stored value, so form posts, `.val()`, `serialize()`, `FormData`, `wire:model` and `x-model` all read the same thing.
 - **Drop-in compat** for bootstrap-datepicker, bootstrap-daterangepicker, Eonasdan datetimepicker (v3 and v4) and clockpicker.
 - **Every stack**: plain JS, `data-date3` attributes, `<date3-input>`, React, Vue, Alpine, Svelte, Angular, jQuery, Laravel and Livewire.
@@ -40,7 +40,7 @@ Without a bundler, serve `dist/date3.global.js` and `src/date3.css` from your ow
 <date3-input name="ends_at" mode="datetime"></date3-input>
 ```
 
-With a bundler the auto-init is opt-in: `import { autoInit } from '@ozankurt/date3'; autoInit();` (it returns a stop function). `<date3-input>` registers on `import '@ozankurt/date3/element'` and takes `mode`, `format`, `submit-format`, `min`, `max`, `locale`, `value`, `name`, `required`, `disabled` and `placeholder`.
+With a bundler the auto-init is opt-in: `import { autoInit } from '@ozankurt/date3'; autoInit();` (it returns a stop function). `<date3-input>` registers on `import '@ozankurt/date3/element'` and takes `mode`, `format`, `submit-format`, `min`, `max`, `locale`, `time-ui`, `value`, `name`, `required`, `disabled` and `placeholder`.
 
 ### jQuery
 
@@ -82,7 +82,7 @@ $('#due').date3('destroy');
 | `disabledDaysOfWeek` | | weekdays, 0 is Sunday |
 | `enabledHours` | all | hours that can be picked |
 | `minuteStep` | `1` | minute increment |
-| `timeUi` | `digital` | `digital` columns or `dial` clock face |
+| `timeUi` | `digital` | `digital` columns, `dial` clock face, `clock` (a digital clock with up and down buttons) or `lcd` (the same with seven-segment digits) |
 | `separator` | `' - '` | between the two ends of a range |
 | `endInput` | | element or selector that stores the range end |
 | `ranges` | | presets: `{ 'Last 7 days': [start, end] }` |
@@ -95,7 +95,13 @@ $('#due').date3('destroy');
 
 Data attributes use the same names: `data-date3-submit-format`, `data-date3-disabled-days-of-week="0,6"`, `data-date3-disabled-dates="2026-01-01,2026-04-23"`. `ranges` needs the JSON form.
 
-With `autoApply: true` a dial or digital time interaction commits, and fires `change`, twice (hour, then minute). Use `autoApply: false` when one commit matters.
+With `autoApply: true` every time interaction commits and fires `change`: twice for a dial or digital pick (hour, then minute), once per step on a `clock` or `lcd`. Use `autoApply: false` when one commit matters.
+
+`clock` and `lcd` show one number per part of the format (hours, minutes, seconds when the format has them) and an AM/PM toggle for 12-hour formats; each number is a `spinbutton`. ArrowUp and ArrowDown step by one (minutes by `minuteStep`), PageUp and PageDown by ten minutes or seconds (hours by one), Home and End go to the first and last enabled value, digits type a value as in a native time input, Enter applies, and the wheel over a number steps it. Values wrap around, and hours outside `enabledHours`, `min` and `max` are skipped. A datetime range shows a `clock` or `lcd` per end; a `dial` range uses the digital columns.
+
+![A Departure time field reading 07:45 PM, open on a digital clock with 07 and 45 between small up and down arrows and a PM toggle beside them: `timeUi: 'clock'`.](docs/images/clock.png)
+
+![A Wake-up call field reading 06:30 in the dark scheme, open on blue seven-segment digits 06:30 on a dark panel, unlit segments faint, with up and down arrows: `timeUi: 'lcd'`.](docs/images/lcd.png)
 
 ![A Check-in time field with a clock face whose hand points at 14 on the inner ring, and 14:30 underneath: `timeUi: 'dial'`.](docs/images/time-dial.png)
 
@@ -116,7 +122,7 @@ Date3.get(el);                                                // ESM; script tag
 
 Every event also fires on the original input as a bubbling `date3:<name>` CustomEvent with `detail: { date, range, value, text? }`. `select` is a day or time picked, before a range is complete or applied. A change also fires native `input` and `change` on the original.
 
-Keyboard: typing works in the display; Alt+ArrowDown moves into the popup; arrows move by day and week, Home and End by week edge, PageUp and PageDown by month (with Shift by year); Escape closes.
+Keyboard: typing works in the display; Alt+ArrowDown moves into the popup; arrows move by day and week, Home and End by week edge, PageUp and PageDown by month (with Shift by year); Escape closes. The `clock` and `lcd` keys are listed above.
 
 ## Migrating from the old pickers
 
@@ -136,7 +142,7 @@ With a bundler: `import '@ozankurt/date3/compat/datepicker'` (registers on `wind
 | `datepicker` (bootstrap-datepicker) | `format`, `autoclose`, `startDate`, `endDate`, `todayHighlight`, `todayBtn`, `clearBtn`, `language`, `weekStart`, `daysOfWeekDisabled`, `datesDisabled`, `container` (`orientation` is accepted and ignored) | `'update'`, `'setDate'`, `'getDate'`, `'setStartDate'`, `'setEndDate'`, `'show'`, `'hide'`, `'destroy'` | `changeDate`, `show`, `hide`, `clearDate` |
 | `daterangepicker` | `startDate`, `endDate`, `minDate`, `maxDate`, `singleDatePicker`, `timePicker`, `timePicker24Hour`, `timePickerIncrement`, `autoApply`, `autoUpdateInput`, `ranges`, `opens`, `drops`, `parentEl`, `locale.format`, `locale.separator`, `locale.applyLabel`, `locale.cancelLabel`, `locale.customRangeLabel` | `data('daterangepicker')` with `startDate`, `endDate`, `element`, `container`, `setStartDate`, `setEndDate`, `remove`; constructor callback `(start, end, label)` | `apply.daterangepicker`, `cancel.daterangepicker`, `show.daterangepicker`, `hide.daterangepicker` |
 | `datetimepicker` (Eonasdan v3 and v4) | `format`, `pickDate`, `pickTime` (v3), `minDate`, `maxDate`, `defaultDate`, `useCurrent`, `locale` / `language`, `stepping` / `minuteStepping`, `widgetParent` (`icons`, `sideBySide` are accepted and ignored) | `data('DateTimePicker')` with `date()`, `getDate()`, `setDate()`, `minDate()`, `maxDate()`, `show()`, `hide()`, `destroy()` | `dp.change`, `dp.show`, `dp.hide` |
-| `clockpicker` | `donetext`, `autoclose`, `twelvehour`, `default`, `placement`, `align` | `'show'`, `'hide'`, `'remove'` | `change` on the input |
+| `clockpicker` | `donetext`, `autoclose`, `twelvehour`, `default`, `placement`, `align`, and date3's own `ui` | `'show'`, `'hide'`, `'remove'` | `change` on the input |
 
 Old moment objects (`startDate`, the callback arguments, `date()`, `e.date`) are real moment objects when the page loads moment, and otherwise small objects with `format`, `toDate`, `isValid`, `valueOf` and `clone`.
 
@@ -144,7 +150,7 @@ Options not in the table are ignored. Known gaps:
 
 - `datepicker`: relative dates such as `startDate: '+1d'` are not supported and the limit is silently dropped, so validate it on the server. Of the `data-date-*` attributes only `data-date-format` is read.
 - `daterangepicker`: on apply the order is `hide`, callback, `apply`; the old plugin ran the callback before `hide`.
-- `clockpicker`: `placement: 'left' | 'right'` and `align: 'top' | 'bottom'` are ignored. `twelvehour` posts `hh:mmA`, with no space (`09:30PM`).
+- `clockpicker`: `placement: 'left' | 'right'` and `align: 'top' | 'bottom'` are ignored. `twelvehour` posts `hh:mmA`, with no space (`09:30PM`). date3 adds `ui: 'dial' | 'digital' | 'clock' | 'lcd'` (default `dial`, also `data-ui`); only the dial completes a pick by itself, so the other UIs ignore `autoclose`, keep the Done button and write only on Done.
 - Calendars rendered inline into a `<div>` are not covered.
 - Page code that selects the field by class now also matches the display input.
 

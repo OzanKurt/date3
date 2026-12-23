@@ -19,6 +19,8 @@ window.showcase = {
     checkin: picker('checkin', { mode: 'time', timeUi: 'dial' }),
     pickup: picker('pickup', { mode: 'datetime', minuteStep: 5, autoApply: false }),
     teslim: picker('teslim', { locale: 'tr', format: 'D MMMM YYYY, dddd', disabledDaysOfWeek: [0, 6] }),
+    departure: picker('departure', { mode: 'time', timeUi: 'clock', format: 'hh:mm A', minuteStep: 5 }),
+    wakeup: picker('wakeup', { mode: 'time', timeUi: 'lcd' }),
     blackout: picker('blackout', { mode: 'range' }),
 };
 
@@ -27,6 +29,8 @@ window.showcase.arrival.setDate(day(3, 13));
 window.showcase.checkin.setDate('14:30');
 window.showcase.pickup.setDate(day(3, 13, 11, 45));
 window.showcase.teslim.setDate(day(3, 18));
+window.showcase.departure.setDate('07:45 PM');
+window.showcase.wakeup.setDate('06:30');
 window.showcase.blackout.setRange(day(3, 9), day(3, 26));
 
 document.fonts.ready.then(() => {

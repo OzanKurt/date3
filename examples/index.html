@@ -39,6 +39,10 @@
             <div class="col-md-4"><label for="m-datetime">Date and time, digital</label><input id="m-datetime" name="datetime" class="form-control" data-date3="datetime"></div>
             <div class="col-md-4"><label for="m-datetime-dial">Date and time, dial, Apply</label><input id="m-datetime-dial" name="datetime_dial" class="form-control" data-date3="datetime" data-date3-time-ui="dial" data-date3-auto-apply="false"></div>
             <div class="col-md-4"><label for="m-seconds">12-hour with seconds</label><input id="m-seconds" name="seconds" class="form-control" data-date3="time" data-date3-format="hh:mm:ss A"></div>
+            <div class="col-md-3"><label for="m-clock">Time, clock</label><input id="m-clock" name="clock" class="form-control" data-date3="time" data-date3-time-ui="clock"></div>
+            <div class="col-md-3"><label for="m-clock12">Time, clock, hh:mm A</label><input id="m-clock12" name="clock12" class="form-control" data-date3="time" data-date3-time-ui="clock" data-date3-format="hh:mm A"></div>
+            <div class="col-md-3"><label for="m-lcd">Time, lcd</label><input id="m-lcd" name="lcd" class="form-control" data-date3="time" data-date3-time-ui="lcd"></div>
+            <div class="col-md-3"><label for="m-lcd12">Time, lcd, hh:mm:ss A</label><input id="m-lcd12" name="lcd12" class="form-control" data-date3="time" data-date3-time-ui="lcd" data-date3-format="hh:mm:ss A"></div>
             <div class="col-md-6"><label for="m-range">Range, two months</label><input id="m-range" name="range" class="form-control" data-date3="range"></div>
             <div class="col-md-6"><label for="m-dtrange">Date-time range, Apply</label><input id="m-dtrange" name="dtrange" class="form-control" data-date3="datetime-range" data-date3-auto-apply="false"></div>
         </div>
@@ -115,6 +119,7 @@
     <div class="row g-3">
         <div class="col-md-4"><label for="cp">Done button</label><input id="cp" class="form-control log-compat"></div>
         <div class="col-md-4"><label for="cp12">autoclose, twelvehour</label><input id="cp12" class="form-control log-compat"></div>
+        <div class="col-md-4"><label for="cp-lcd">ui: 'lcd' (autoclose ignored)</label><input id="cp-lcd" class="form-control log-compat"></div>
     </div>
 
     <p class="mb-1 mt-3">Event log</p>
@@ -184,6 +189,7 @@
 
     $('#cp').clockpicker({ donetext: 'Done', default: 'now' });
     $('#cp12').clockpicker({ autoclose: true, twelvehour: true });
+    $('#cp-lcd').clockpicker({ ui: 'lcd', autoclose: true });
 </script>
 </body>
 </html>

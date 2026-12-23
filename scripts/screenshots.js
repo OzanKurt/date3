@@ -24,6 +24,8 @@ const SHOTS = [
     { file: 'datetime.png', field: 'pickup', scheme: 'light' },
     { file: 'turkish.png', field: 'teslim', scheme: 'light' },
     { file: 'dark.png', field: 'blackout', scheme: 'dark' },
+    { file: 'clock.png', field: 'departure', scheme: 'light' },
+    { file: 'lcd.png', field: 'wakeup', scheme: 'dark' },
 ];
 
 const browser = await chromium.launch();
