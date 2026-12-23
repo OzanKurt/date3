@@ -253,8 +253,10 @@ input.date3__proxy {
     display: flex;
     flex-direction: column;
     gap: 1px;
-    max-height: 12rem;
-    padding: 0 2px;
+    --d3-col-height: 12rem;
+    max-height: var(--d3-col-height);
+    /* Half a column above and below, so the first and last options can be centred like the rest. */
+    padding: calc(var(--d3-col-height) / 2 - 1.125rem) 2px;
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
@@ -361,7 +363,7 @@ input.date3__proxy {
     border-top: 1px solid var(--d3-border);
 }
 .date3__datetime-range .date3__col {
-    max-height: 8rem;
+    --d3-col-height: 8rem;
 }
 .date3__tabs {
     display: flex;
