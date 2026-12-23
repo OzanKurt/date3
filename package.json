@@ -1,6 +1,6 @@
 {
     "name": "@ozankurt/date3",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "description": "Dependency-free date, time and range picker.",
     "type": "module",
     "license": "MIT",
